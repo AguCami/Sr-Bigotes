@@ -68,158 +68,33 @@ const byId = (list, id) => list.find((x) => x.id === id);
 const col = (hex) => new THREE.Color(hex);
 
 /* ------------------------------------------------------------------ */
+
+/* ------------------------------------------------------------------ */
 /* Materiales                                                          */
 /* ------------------------------------------------------------------ */
-const METAL = { plateado: "#eef1f5", dorado: "#f5c75e", rosado: "#f3b49f" };
+const METAL = { plateado: "#eef1f5", dorado: "#f5c75e" };
 const matCache = new Map();
-function matMetal(acabado) {
-  const k = "metal-" + acabado;
-  if (!matCache.has(k)) {
-    const m =
-      acabado === "negro"
-        ? new THREE.MeshPhysicalMaterial({ color: "#1b1b1d", roughness: 0.42, metalness: 0, clearcoat: 0.7, clearcoatRoughness: 0.35 })
-        : new THREE.MeshPhysicalMaterial({ color: METAL[acabado] || METAL.plateado, metalness: 1, roughness: 0.17 });
-    matCache.set(k, m);
-  }
+function cache(k, fn) {
+  if (!matCache.has(k)) matCache.set(k, fn());
   return matCache.get(k);
 }
-function matGrabado(acabado) {
-  const k = "grab-" + acabado;
-  if (!matCache.has(k)) {
-    const c = acabado === "dorado" ? "#5a3f0b" : acabado === "rosado" ? "#6b3326" : "#2e333b";
-    matCache.set(k, new THREE.MeshStandardMaterial({ color: c, metalness: 0.6, roughness: 0.55 }));
-  }
-  return matCache.get(k);
-}
-function matEsmalte(hex) {
-  const k = "esm-" + hex;
-  if (!matCache.has(k)) {
-    matCache.set(k, new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.18, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 }));
-  }
-  return matCache.get(k);
-}
-function matAcrilico(hex) {
-  const k = "acr-" + hex;
-  if (!matCache.has(k)) {
-    matCache.set(k, new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12, sheen: 0.2 }));
-  }
-  return matCache.get(k);
-}
-function matPintura(hex) {
-  const k = "pin-" + hex;
-  if (!matCache.has(k)) matCache.set(k, new THREE.MeshStandardMaterial({ color: hex, roughness: 0.45 }));
-  return matCache.get(k);
-}
-
-/* Texturas dibujadas en canvas (estampados y relieve) */
-function canvasTex(w, h, draw, srgb = true) {
-  const c = document.createElement("canvas");
-  c.width = w;
-  c.height = h;
-  draw(c.getContext("2d"), w, h);
-  const t = new THREE.CanvasTexture(c);
-  t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.anisotropy = 8;
-  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
-  return t;
-}
-
-function dibujarHuella(g, x, y, s, rot) {
-  g.save();
-  g.translate(x, y);
-  g.rotate(rot);
-  g.scale(s, s);
-  g.beginPath(); g.ellipse(0, 3, 4.2, 3.4, 0, 0, TAU); g.fill();
-  [[-4.2, -2.2], [-1.5, -4.6], [1.6, -4.6], [4.3, -2.2]].forEach(([a, b]) => { g.beginPath(); g.ellipse(a, b, 1.5, 1.9, 0, 0, TAU); g.fill(); });
-  g.restore();
-}
-
-function texturaCorrea(c) {
-  return canvasTex(256, 64, (g, w, h) => {
-    g.fillStyle = c.color;
-    g.fillRect(0, 0, w, h);
-    const b = c.color2 || "#ffffff";
-    g.fillStyle = b;
-    switch (c.patron) {
-      case "rayas":
-        for (let x = -h; x < w + h; x += 32) {
-          g.beginPath(); g.moveTo(x, h); g.lineTo(x + 14, h); g.lineTo(x + 14 + h * 0.7, 0); g.lineTo(x + h * 0.7, 0); g.fill();
-        }
-        break;
-      case "lunares":
-        for (let x = 0; x < w; x += 32) {
-          g.beginPath(); g.arc(x + 8, 18, 6, 0, TAU); g.fill();
-          g.beginPath(); g.arc(x + 24, 46, 6, 0, TAU); g.fill();
-        }
-        break;
-      case "huellitas":
-        for (let x = 0; x < w; x += 64) {
-          dibujarHuella(g, x + 16, 22, 2, -0.3);
-          dibujarHuella(g, x + 48, 44, 2, 0.35);
-        }
-        break;
-      case "escoces":
-        g.globalAlpha = 0.55;
-        for (let x = 0; x < w; x += 32) g.fillRect(x + 10, 0, 10, h);
-        g.fillRect(0, 22, w, 12);
-        g.globalAlpha = 0.7;
-        g.fillStyle = "#f3e3a6";
-        for (let x = 0; x < w; x += 32) g.fillRect(x + 26, 0, 2, h);
-        g.fillRect(0, 50, w, 2);
-        g.globalAlpha = 1;
-        break;
-    }
-    // ruido sutil para que no se vea plástico
-    const img = g.getImageData(0, 0, w, h);
-    for (let i = 0; i < img.data.length; i += 4) {
-      const n = (Math.random() - 0.5) * 10;
-      img.data[i] += n; img.data[i + 1] += n; img.data[i + 2] += n;
-    }
-    g.putImageData(img, 0, 0);
-    if (c.material === "nylon") {
-      g.fillStyle = "rgba(0,0,0,.22)";
-      g.fillRect(0, 0, w, 3); g.fillRect(0, h - 3, w, 3);
-    }
-  });
-}
-
-let _relieves;
-function relieves() {
-  if (_relieves) return _relieves;
-  const trama = canvasTex(256, 64, (g, w, h) => {
-    g.fillStyle = "#808080"; g.fillRect(0, 0, w, h);
-    for (let x = 0; x < w; x += 2) { g.fillStyle = x % 4 ? "#9a9a9a" : "#5c5c5c"; g.fillRect(x, 0, 1, h); }
-    for (let y = 0; y < h; y += 4) { g.fillStyle = "rgba(0,0,0,.15)"; g.fillRect(0, y, w, 1); }
-  }, false);
-  const grano = canvasTex(256, 64, (g, w, h) => {
-    g.fillStyle = "#808080"; g.fillRect(0, 0, w, h);
-    for (let i = 0; i < 2600; i++) {
-      const v = 100 + Math.random() * 70;
-      g.fillStyle = `rgb(${v},${v},${v})`;
-      g.beginPath(); g.arc(Math.random() * w, Math.random() * h, Math.random() * 1.4 + 0.3, 0, TAU); g.fill();
-    }
-  }, false);
-  _relieves = { trama, grano };
-  return _relieves;
-}
-
-function materialCorrea(c, mat) {
-  if (mat.forma === "cordon") {
-    return new THREE.MeshPhysicalMaterial({
-      vertexColors: true, roughness: 0.82, sheen: 0.45, sheenRoughness: 0.5,
-      sheenColor: col(c.color).lerp(col("#ffffff"), 0.25), envMapIntensity: 0.7,
-    });
-  }
-  const map = texturaCorrea(c);
-  const r = relieves();
-  if (c.material === "cuero") {
-    return new THREE.MeshPhysicalMaterial({ map, roughness: 0.52, bumpMap: r.grano, bumpScale: 1.4, clearcoat: 0.3, clearcoatRoughness: 0.55 });
-  }
-  if (c.material === "biothane") {
-    return new THREE.MeshPhysicalMaterial({ map, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.12 });
-  }
-  return new THREE.MeshPhysicalMaterial({ map, roughness: 0.78, bumpMap: r.trama, bumpScale: 1.2, sheen: 0.7, sheenRoughness: 0.55, sheenColor: "#ffffff" });
-}
+const matMetal = (a) => cache("metal-" + a, () => new THREE.MeshPhysicalMaterial({ color: METAL[a] || METAL.plateado, metalness: 1, roughness: 0.18 }));
+// acrílico brillante (letras burbuja, cuentas comunes)
+const matAcrilico = (hex) => cache("acr-" + hex, () => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.06 }));
+// nacarado tornasol (cuentas pony "perladas")
+const matNacar = (hex) => cache("nac-" + hex, () => new THREE.MeshPhysicalMaterial({
+  color: hex, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1, iridescence: 0.9, iridescenceIOR: 1.35,
+  iridescenceThicknessMinimum: 180, iridescenceThicknessMaximum: 520, sheen: 0.4, sheenColor: "#ffffff",
+}));
+const matPerla = (hex) => cache("per-" + hex, () => new THREE.MeshPhysicalMaterial({
+  color: hex, roughness: 0.16, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.55, iridescenceIOR: 1.4,
+}));
+const matEsmalte = (hex) => cache("esm-" + hex, () => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04 }));
+const matMate = (hex) => cache("mat-" + hex, () => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.5 }));
+const matCordon = (hex) => cache("cor-" + hex, () => new THREE.MeshPhysicalMaterial({
+  color: hex, roughness: 0.8, sheen: 0.6, sheenRoughness: 0.5, sheenColor: col(hex).lerp(col("#ffffff"), 0.35),
+}));
+const matCuenta = (c) => (c.tipo === "perla" ? matPerla(c.color) : c.nacar ? matNacar(c.color) : matAcrilico(c.color));
 
 /* ------------------------------------------------------------------ */
 /* Geometría: barrido de un perfil a lo largo del aro del collar        */
@@ -282,18 +157,6 @@ const superelipse = (v, A, B, n = 8) => {
   return [A * Math.sign(c) * Math.pow(Math.abs(c), 2 / n), B * Math.sign(s) * Math.pow(Math.abs(s), 2 / n)];
 };
 
-/* Curva cerrada tipo rectángulo redondeado (para hebillas y pasadores) */
-class CurvaRect extends THREE.Curve {
-  constructor(A, B, plano = "xy", n = 6) { super(); this.A = A; this.B = B; this.plano = plano; this.n = n; }
-  getPoint(t, out = new THREE.Vector3()) {
-    const [a, b] = superelipse(t, this.A, this.B, this.n);
-    return this.plano === "xy" ? out.set(a, b, 0) : out.set(0, b, a);
-  }
-}
-
-/* ------------------------------------------------------------------ */
-/* Formas 2D de dijes y chapitas                                       */
-/* ------------------------------------------------------------------ */
 function formaHueso(esc = 1) {
   const a = 0.17 * esc, b = 0.065 * esc, rc = 0.076 * esc, h = b;
   const dx = Math.sqrt(rc * rc - b * b);
@@ -350,49 +213,151 @@ function formaEstrella(esc = 1) {
   }
   return { shapes: [s], top: 0.12 * esc };
 }
-function formaLuna(esc = 1) {
-  const k = esc;
-  const s = new THREE.Shape();
-  s.moveTo(0, 0.115 * k);
-  s.absarc(0, 0, 0.115 * k, Math.PI / 2, (3 * Math.PI) / 2, false);
-  s.quadraticCurveTo(-0.055 * k, 0, 0, 0.115 * k);
-  return { shapes: [s], top: 0.11 * k };
+
+function formaMono(esc = 1) {
+  const k = 0.0034 * esc;
+  const ala = (sx) => {
+    const s = new THREE.Shape();
+    s.moveTo(0, 0);
+    s.lineTo(sx * 20 * k, -13 * k);
+    s.quadraticCurveTo(sx * 27 * k, 0, sx * 20 * k, 13 * k);
+    s.lineTo(0, 0);
+    return s;
+  };
+  const nudo = new THREE.Shape();
+  nudo.absellipse(0, 0, 5 * k, 7 * k, 0, TAU, false, 0);
+  return { shapes: [ala(-1), ala(1), nudo], top: 0 };
 }
-function formaFlor(esc = 1) {
+function formaPetalos(n, dist, rx, ry) {
   const shapes = [];
-  for (let i = 0; i < 5; i++) {
-    const a = Math.PI / 2 + (i * TAU) / 5;
+  for (let i = 0; i < n; i++) {
+    const a = Math.PI / 2 + (i * TAU) / n;
     const p = new THREE.Shape();
-    p.absarc(Math.cos(a) * 0.058 * esc, Math.sin(a) * 0.058 * esc, 0.05 * esc, 0, TAU, false);
+    p.absellipse(Math.cos(a) * dist, Math.sin(a) * dist, rx, ry, 0, TAU, false, a);
     shapes.push(p);
   }
-  return { shapes, top: 0.105 * esc };
+  return { shapes, top: 0 };
 }
-function formaRayo(esc = 1) {
-  const pts = [[0.03, 0.13], [-0.075, -0.005], [-0.008, -0.005], [-0.035, -0.13], [0.075, 0.03], [0.008, 0.03]];
-  const s = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x * esc, y * esc)));
-  return { shapes: [s], top: 0.12 * esc, x: 0.025 * esc };
-}
-
-const FORMAS_CHAPITA = { hueso: formaHueso, corazon: formaCorazon, circulo: formaCirculo, huella: formaHuella };
-const FORMAS_DIJE = {
-  estrella: () => formaEstrella(1),
-  corazon: () => formaCorazon(0.48),
-  huesito: () => formaHueso(0.5),
-  luna: () => formaLuna(1),
-  flor: () => formaFlor(1),
-  rayo: () => formaRayo(1),
-};
 
 const geoCache = new Map();
-function extruir(key, def, depth, bevel) {
-  if (geoCache.has(key)) return geoCache.get(key);
-  const g = new THREE.ExtrudeGeometry(def.shapes, {
-    depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.85,
-    bevelSegments: 4, curveSegments: 28,
+const geo = (k, fn) => {
+  if (!geoCache.has(k)) geoCache.set(k, fn());
+  return geoCache.get(k);
+};
+// extruye con bisel "inflado" y centra la pieza
+function inflado(key, def, depth, bevel, segs = 5) {
+  return geo(key, () => {
+    const g = new THREE.ExtrudeGeometry(def.shapes, { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel * 0.8, bevelSegments: segs, curveSegments: 24 });
+    g.computeBoundingBox();
+    const b = g.boundingBox;
+    g.translate(-(b.max.x + b.min.x) / 2, -(b.max.y + b.min.y) / 2, -(b.max.z + b.min.z) / 2);
+    g.computeBoundingBox();
+    return g;
   });
-  g.translate(-(def.x || 0), -def.top, -depth / 2);
-  geoCache.set(key, g);
+}
+
+/* ------------------------------------------------------------------ */
+/* Cuentas: cada una con el agujero sobre el eje X (el del cordón)      */
+/* ------------------------------------------------------------------ */
+function geoPony() {
+  return geo("pony", () => {
+    const L = 0.07, o = 0.05, h = 0.019, c = 0.016;
+    const pts = [];
+    pts.push(new THREE.Vector2(h, -L / 2));
+    for (let i = 0; i <= 6; i++) {
+      const a = -Math.PI / 2 + (i / 6) * (Math.PI / 2);
+      pts.push(new THREE.Vector2(o - c + Math.cos(a) * c, -L / 2 + c + Math.sin(a) * c));
+    }
+    for (let i = 1; i < 6; i++) {
+      const y = -L / 2 + c + (i / 6) * (L - 2 * c);
+      pts.push(new THREE.Vector2(o + 0.004 * Math.cos((y / L) * Math.PI), y));
+    }
+    for (let i = 0; i <= 6; i++) {
+      const a = (i / 6) * (Math.PI / 2);
+      pts.push(new THREE.Vector2(o - c + Math.cos(a) * c, L / 2 - c + Math.sin(a) * c));
+    }
+    pts.push(new THREE.Vector2(h, L / 2));
+    pts.push(new THREE.Vector2(h, -L / 2));
+    const g = new THREE.LatheGeometry(pts, 32);
+    g.rotateZ(-Math.PI / 2);
+    return g;
+  });
+}
+
+const ANCHO_CUENTA = { pony: 0.07, redonda: 0.092, perla: 0.078, corazon: 0.13, flor: 0.125, carita: 0.1, estrella: 0.125, pelota: 0.096, mono: 0.15 };
+
+function crearCuenta(c) {
+  const g = new THREE.Group();
+  const m = matCuenta(c);
+  switch (c.tipo) {
+    case "pony":
+      g.add(new THREE.Mesh(geoPony(), m));
+      break;
+    case "redonda": {
+      const s = new THREE.Mesh(geo("redonda", () => new THREE.SphereGeometry(0.048, 32, 20)), m);
+      s.scale.x = 0.94;
+      g.add(s);
+      break;
+    }
+    case "perla":
+      g.add(new THREE.Mesh(geo("perla", () => new THREE.SphereGeometry(0.04, 32, 20)), m));
+      break;
+    case "corazon": {
+      g.add(new THREE.Mesh(inflado("cz-base", formaCorazon(0.25), 0.03, 0.017), matAcrilico(c.color)));
+      if (c.color2) {
+        const chico = new THREE.Mesh(inflado("cz-chico", formaCorazon(0.15), 0.012, 0.012), matAcrilico(c.color2));
+        chico.position.set(0, -0.004, 0.036);
+        g.add(chico);
+      }
+      break;
+    }
+    case "flor": {
+      g.add(new THREE.Mesh(inflado("flor", formaPetalos(6, 0.032, 0.026, 0.017), 0.012, 0.01, 4), matAcrilico(c.color)));
+      const centro = new THREE.Mesh(geo("flor-c", () => new THREE.SphereGeometry(0.022, 24, 16)), matAcrilico(c.color2 || "#f6c945"));
+      centro.scale.z = 0.75;
+      centro.position.z = 0.016;
+      g.add(centro);
+      break;
+    }
+    case "carita": {
+      const cara = new THREE.Mesh(geo("carita", () => new THREE.SphereGeometry(0.05, 32, 20)), matAcrilico(c.color));
+      cara.scale.z = 0.72;
+      g.add(cara);
+      const tinta = matMate(c.color2 || "#2b2118");
+      const ojo = geo("ojo", () => new THREE.SphereGeometry(0.0062, 10, 8));
+      [-0.016, 0.016].forEach((x) => {
+        const e = new THREE.Mesh(ojo, tinta);
+        e.position.set(x, 0.012, 0.033);
+        e.scale.set(0.8, 1.3, 0.6);
+        g.add(e);
+      });
+      const boca = new THREE.Mesh(geo("boca", () => new THREE.TorusGeometry(0.019, 0.0042, 8, 20, Math.PI)), tinta);
+      boca.rotation.z = Math.PI;
+      boca.position.set(0, 0.002, 0.032);
+      boca.rotation.x = -0.35;
+      g.add(boca);
+      break;
+    }
+    case "estrella":
+      g.add(new THREE.Mesh(inflado("estrella", formaEstrella(0.52), 0.022, 0.014), matAcrilico(c.color)));
+      break;
+    case "pelota": {
+      g.add(new THREE.Mesh(geo("redonda", () => new THREE.SphereGeometry(0.048, 32, 20)), matAcrilico(c.color)));
+      const costura = geo("costura", () => new THREE.TorusGeometry(0.0335, 0.0034, 8, 40));
+      [-0.0345, 0.0345].forEach((x) => {
+        const r = new THREE.Mesh(costura, matMate(c.color2 || "#e53935"));
+        r.rotation.y = Math.PI / 2;
+        r.position.x = x;
+        g.add(r);
+      });
+      break;
+    }
+    case "mono":
+      g.add(new THREE.Mesh(inflado("mono", formaMono(1), 0.018, 0.014), matAcrilico(c.color)));
+      break;
+    default:
+      g.add(new THREE.Mesh(geo("redonda", () => new THREE.SphereGeometry(0.048, 32, 20)), m));
+  }
   return g;
 }
 
@@ -406,8 +371,11 @@ class Collar {
     this.instant = instant;
     this.group = new THREE.Group();
     this.tweens = new Tweens();
-    this.letras = []; // {obj, ch, th, thT, idx}
-    this.colgantes = new Map(); // key -> {pivot, ax, axV, az, azV, x}
+    this.piezas = new Map(); // clave -> {obj, s, sT, dy, spin}
+    this.colgantes = new Map();
+    this.fila = new THREE.Group();
+    this.colgGrupo = new THREE.Group();
+    this.group.add(this.fila, this.colgGrupo);
     this.cfg = null;
   }
 
@@ -418,33 +386,29 @@ class Collar {
 
   medidas(cfg) {
     const t = byId(this.D.talles, cfg.talle);
-    const correa = byId(this.D.correas, cfg.correa);
-    const mat = byId(this.D.materiales, correa.material);
-    const R = t.radio, W = t.ancho3d;
-    const cordon = mat.forma === "cordon";
-    return { t, correa, mat, R, W, cordon, T: 0.045, r0: W * 0.29 };
+    const cordon = byId(this.D.cordones, cfg.cordon);
+    const tipo = byId(this.D.tiposCordon, cordon.tipo);
+    return { t, cordon, tipo, R: t.radio, rc: tipo.grosor };
   }
 
   set(cfg) {
     const prev = this.cfg;
     this.cfg = JSON.parse(JSON.stringify(cfg));
-    const m = this.medidas(cfg);
-    const cambioForma = !prev || prev.talle !== cfg.talle || this.medidas(prev).cordon !== m.cordon;
-    if (cambioForma) {
-      this.m = m;
-      this.construirBase(true);
-      this.construirCorrea();
-      this.construirCierre();
-      this.construirLetras(true);
-      this.construirColgantes(true);
-      if (prev && !this.instant) this.pop(this.group, 0.94);
-      return;
+    this.m = this.medidas(cfg);
+    const forma = !prev || prev.talle !== cfg.talle || this.medidas(prev).tipo.id !== this.m.tipo.id;
+    if (forma || prev.cordon !== cfg.cordon) {
+      this.construirCordon();
+      if (prev && !forma && !this.instant) this.pop(this.cordonObj, 1.03);
     }
-    this.m = m;
-    if (prev.correa !== cfg.correa) { this.construirCorrea(); if (!this.instant) this.pop(this.correa, 1.04); }
-    if (prev.hebilla !== cfg.hebilla) this.construirCierre(true);
-    if (prev.letras !== cfg.letras || prev.estiloLetras !== cfg.estiloLetras) this.construirLetras(prev.estiloLetras !== cfg.estiloLetras);
-    this.construirColgantes(false, prev);
+    if (forma) {
+      this.piezas.forEach((p) => this.quitar(p.obj));
+      this.piezas.clear();
+      this.colgantes.forEach((h) => this.quitar(h.pivot));
+      this.colgantes.clear();
+    }
+    this.construirFila(forma);
+    this.construirColgantes();
+    if (prev && forma && !this.instant) this.pop(this.group, 0.94);
   }
 
   pop(obj, desde = 0.9) {
@@ -455,558 +419,266 @@ class Collar {
     });
   }
 
-  quitar(obj) {
-    if (!obj) return;
-    obj.parent && obj.parent.remove(obj);
-  }
+  quitar(obj) { obj && obj.parent && obj.parent.remove(obj); }
 
-  /* --------- base: limpia todo al cambiar talle o forma --------- */
-  construirBase() {
-    [this.correa, this.cierre, this.argolla, this.letrasGrupo, this.colgGrupo, this.costura, this.punta].forEach((o) => this.quitar(o));
-    this.letras = [];
-    this.colgantes.clear();
-    this.letrasGrupo = new THREE.Group();
-    this.colgGrupo = new THREE.Group();
-    this.group.add(this.letrasGrupo, this.colgGrupo);
-    this.construirArgolla();
-  }
-
-  /* --------- la correa o el cordón --------- */
-  construirCorrea() {
-    const { R, W, T, r0, cordon, correa, mat } = this.m;
-    [this.correa, this.costura, this.punta].forEach((o) => this.quitar(o));
-    this.costura = this.punta = null;
-    const material = materialCorrea(correa, mat);
-    let geo;
-    if (cordon) {
-      const vueltas = Math.round((TAU * R) / 0.085);
-      const c1 = col(correa.color), c2 = col(correa.color2 || correa.color);
-      geo = barrido({
-        R, segs: vueltas * 7, ring: 22,
-        perfil: (u, v) => {
-          const ph = v * TAU;
-          const bump = Math.cos(3 * ph - TAU * vueltas * u);
-          const fibra = Math.cos(18 * ph - TAU * vueltas * 6 * u) * 0.025;
-          const r = r0 * (1 + 0.15 * bump + fibra);
-          return [r * Math.cos(ph), r * Math.sin(ph)];
-        },
-        color: (u, v, out) => {
-          const ph = v * TAU;
-          const fase = (3 * ph - TAU * vueltas * u) / TAU;
-          const hebra = ((Math.round(fase) % 3) + 3) % 3;
-          const bump = Math.cos(3 * ph - TAU * vueltas * u);
-          out.copy(hebra === 1 ? c2 : c1).multiplyScalar(0.42 + 0.58 * Math.pow((bump + 1) / 2, 0.7));
-        },
-      });
-    } else {
-      const rep = Math.max(1, Math.round((TAU * R) / (W * 4)));
-      geo = barrido({
-        R, segs: 260, ring: 36, uvRep: rep,
-        perfil: (u, v) => superelipse(v, T / 2, W / 2, 10),
-        uvV: (b) => b / W + 0.5,
-      });
-    }
-    this.correa = new THREE.Mesh(geo, material);
-    this.sombras(this.correa);
-    this.group.add(this.correa);
-
-    if (!cordon && correa.material === "cuero") this.construirCostura();
-  }
-
-  construirCostura() {
-    const { R, W, T, correa } = this.m;
-    const hilo = new THREE.MeshStandardMaterial({ color: correa.color === "#2a2422" ? "#d9c7a7" : "#f4e6cc", roughness: 0.8 });
-    const g = new THREE.CapsuleGeometry(0.0045, 0.022, 3, 6);
-    g.rotateZ(Math.PI / 2);
-    const paso = 0.045;
-    const n = Math.floor((TAU * R) / paso);
-    const inst = new THREE.InstancedMesh(g, hilo, n * 2);
-    const m4 = new THREE.Matrix4(), q = new THREE.Quaternion(), s = new THREE.Vector3(1, 1, 1);
-    let k = 0;
-    for (let i = 0; i < n; i++) {
-      const th = (i / n) * TAU;
-      // sin costura bajo la hebilla
-      if (Math.abs(((th + Math.PI / 2 + TAU) % TAU) - 0) < 0.2 || Math.abs(((th + Math.PI / 2 + TAU) % TAU) - TAU) < 0.2) continue;
-      q.setFromAxisAngle(Y, -th - Math.PI / 2);
-      for (const b of [W / 2 - 0.022, -(W / 2 - 0.022)]) {
-        const p = new THREE.Vector3((R + T / 2 + 0.001) * Math.cos(th), b, (R + T / 2 + 0.001) * Math.sin(th));
-        m4.compose(p, q, s);
-        inst.setMatrixAt(k++, m4);
-      }
-    }
-    inst.count = k;
-    this.costura = inst;
-    this.group.add(inst);
-  }
-
-  /* --------- cierre: hebilla, clip o traba (atrás del collar) --------- */
-  construirCierre(animar = false) {
-    const { R, W, T, r0, cordon, correa, mat } = this.m;
-    this.quitar(this.cierre);
-    this.quitar(this.punta);
-    this.punta = null;
-    const h = byId(this.D.hebillas, this.cfg.hebilla);
+  /* --------- cordón con nudos corredizos atrás --------- */
+  construirCordon() {
+    const { R, rc, tipo, cordon } = this.m;
+    this.quitar(this.cordonObj);
     const g = new THREE.Group();
-    const metal = matMetal(h.acabado);
-    const thB = -Math.PI / 2;
+    const base = col(cordon.color);
+    const oscuro = base.clone().multiplyScalar(0.62);
+    const paracord = tipo.id === "paracord";
+    const K = Math.round((TAU * R) / (rc * (paracord ? 3.2 : 5)));
+    const perfil = (u, v) => {
+      const ph = v * TAU;
+      const r = paracord
+        ? rc * (1 + 0.075 * (Math.cos(4 * ph - TAU * K * u) + Math.cos(4 * ph + TAU * K * u)))
+        : rc * (1 + 0.06 * Math.cos(3 * ph - TAU * K * u));
+      return [r * Math.cos(ph), r * Math.sin(ph)];
+    };
+    const color = (u, v, out) => {
+      const ph = v * TAU;
+      const b = paracord
+        ? 0.5 + 0.25 * (Math.cos(4 * ph - TAU * K * u) + Math.cos(4 * ph + TAU * K * u))
+        : 0.5 + 0.5 * Math.cos(3 * ph - TAU * K * u);
+      out.copy(oscuro).lerp(base, 0.35 + 0.65 * Math.pow(clamp(b, 0, 1), 0.6));
+    };
+    const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.78, sheen: 0.55, sheenRoughness: 0.5, sheenColor: base.clone().lerp(col("#ffffff"), 0.4) });
+    g.add(new THREE.Mesh(barrido({ R, segs: K * (paracord ? 6 : 4), ring: 20, perfil, color }), mat));
 
-    if (cordon || h.tipo === "traba") {
-      // traba tipo barril: dos mitades con ranuras
-      const rr = r0 * 1.75;
-      const cap = new THREE.CapsuleGeometry(rr, 0.11, 8, 24);
-      cap.rotateZ(Math.PI / 2);
-      [-0.085, 0.085].forEach((x) => {
-        const m = new THREE.Mesh(cap, metal);
-        m.position.x = x;
-        g.add(m);
-        [-0.03, 0, 0.03].forEach((dx) => {
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(rr * 1.0, 0.004, 6, 32), matMetal(h.acabado));
-          ring.rotation.y = Math.PI / 2;
-          ring.position.x = x + dx;
-          ring.scale.setScalar(1.005);
-          g.add(ring);
-        });
-      });
-      const rosca = new THREE.Mesh(new THREE.CylinderGeometry(rr * 0.7, rr * 0.7, 0.04, 24), matGrabado(h.acabado === "negro" ? "plateado" : h.acabado));
-      rosca.rotation.z = Math.PI / 2;
-      g.add(rosca);
-    } else if (h.tipo === "clip") {
-      const negro = matMetal("negro");
-      const cuerpo = new THREE.Mesh(new RoundedBoxGeometry(0.36, W + 0.06, T + 0.07, 4, 0.03), negro);
-      g.add(cuerpo);
-      const tapa = new THREE.Mesh(new RoundedBoxGeometry(0.2, W + 0.02, 0.02, 3, 0.008), new THREE.MeshPhysicalMaterial({ color: "#2b2b2e", roughness: 0.6 }));
-      tapa.position.set(0.06, 0, (T + 0.07) / 2);
-      g.add(tapa);
-      const ranura = new THREE.Mesh(new THREE.BoxGeometry(0.008, W + 0.061, T + 0.071), new THREE.MeshBasicMaterial({ color: "#050505" }));
-      ranura.position.x = -0.04;
-      g.add(ranura);
-      [1, -1].forEach((sy) => {
-        const boton = new THREE.Mesh(new RoundedBoxGeometry(0.09, 0.025, T + 0.05, 2, 0.008), negro);
-        boton.position.set(-0.1, sy * (W / 2 + 0.035), 0);
-        g.add(boton);
-      });
-    } else {
-      // hebilla de metal + pasador + punta con agujeros
-      const marco = new THREE.Mesh(new THREE.TubeGeometry(new CurvaRect(0.085, W / 2 + 0.035, "xy", 6), 96, 0.017, 12, true), metal);
-      marco.position.set(0.04, 0, T / 2 + 0.02);
-      g.add(marco);
-      const lengua = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, 0.12, 4, 10), metal);
-      lengua.rotation.z = Math.PI / 2;
-      lengua.position.set(-0.02, 0, T + 0.03);
-      g.add(lengua);
-      const pasador = new THREE.Mesh(new THREE.TubeGeometry(new CurvaRect(T * 1.4, W / 2 + 0.012, "zy", 6), 64, 0.012, 8, true), materialCorrea(correa, mat));
-      pasador.position.set(-0.16, 0, T * 0.6);
-      g.add(pasador);
-
-      // punta superpuesta (la parte con agujeros)
-      const largo = 0.62;
-      const geo = barrido({
-        R: R + T * 1.05, th0: thB - 0.08, th1: thB + largo, segs: 70, ring: 32,
-        uvRep: (largo * R) / (W * 4),
-        perfil: (u, v) => {
-          let k = 1;
-          const fin = 0.18;
-          if (u > 1 - fin) k = Math.sqrt(Math.max(0, 1 - Math.pow((u - (1 - fin)) / fin, 2)));
-          if (u < 0.04) k = Math.max(0.05, u / 0.04);
-          const [a, b] = superelipse(v, (T / 2) * Math.max(k, 0.3), (W / 2) * k, 10);
-          return [a, b];
-        },
-        uvV: (b) => b / W + 0.5,
-      });
-      this.punta = this.sombras(new THREE.Mesh(geo, this.correa.material));
-      const agujero = new THREE.CylinderGeometry(0.011, 0.011, 0.012, 14);
-      agujero.rotateX(Math.PI / 2);
-      const oscuro = new THREE.MeshBasicMaterial({ color: "#120d08" });
-      for (let i = 0; i < 5; i++) {
-        const th = thB + 0.14 + i * 0.075;
-        const rr = R + T * 1.05 + T / 2 + 0.001;
-        const a = new THREE.Mesh(agujero, oscuro);
-        a.position.set(rr * Math.cos(th), 0, rr * Math.sin(th));
-        a.rotation.y = Math.PI / 2 - th;
-        this.punta.add(a);
-        const ojal = new THREE.Mesh(new THREE.TorusGeometry(0.012, 0.0035, 6, 20), metal);
-        ojal.position.copy(a.position);
-        ojal.rotation.y = Math.PI / 2 - th;
-        this.punta.add(ojal);
-      }
-      this.group.add(this.punta);
-    }
-
-    g.position.set(R * Math.cos(thB), 0, R * Math.sin(thB));
-    g.rotation.y = Math.PI / 2 - thB;
-    this.cierre = this.sombras(g);
-    this.group.add(g);
-    if (animar && !this.instant) this.pop(g, 0.6);
-  }
-
-  /* --------- argolla delantera de donde cuelgan dijes y chapita --------- */
-  construirArgolla() {
-    const { R, W, T, r0, cordon } = this.m;
-    this.quitar(this.argolla);
-    const g = new THREE.Group();
-    const acabado = this.acabadoArgolla();
-    const metal = matMetal(acabado);
-    if (cordon) {
-      const rr = r0 * 1.55 + 0.02;
-      const anillo = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.011, 10, 48), metal);
-      anillo.rotation.y = Math.PI / 2;
-      anillo.position.y = -rr + r0 * 0.9;
-      g.add(anillo);
-      this.pivote = new THREE.Vector3(0, -2 * rr + r0 * 0.9, R);
-    } else {
-      const rr = W * 0.36 + 0.03;
-      const d = new THREE.Mesh(new THREE.TorusGeometry(rr, 0.015, 10, 48, Math.PI), metal);
-      d.rotation.z = Math.PI;
-      d.position.set(0, -W / 2 + 0.01, T / 2 + 0.018);
-      g.add(d);
-      this.pivote = new THREE.Vector3(0, -W / 2 + 0.01 - rr, R + T / 2 + 0.018);
-    }
-    g.position.set(0, 0, R);
-    this.argolla = this.sombras(g);
-    this.group.add(g);
-  }
-
-  acabadoArgolla() {
-    const h = this.cfg && byId(this.D.hebillas, this.cfg.hebilla);
-    return h && h.acabado !== "negro" ? h.acabado : "plateado";
-  }
-
-  /* --------- letras --------- */
-  layoutLetras(texto, estilo) {
-    const { R, W, T, r0, cordon } = this.m;
-    const chars = [...texto];
-    let ancho, radio;
-    const items = chars.map((ch) => ({ ch }));
-    if (estilo.tipo === "cubo") {
-      const s = cordon ? 0.15 : W * 0.95;
-      ancho = cordon ? s : s * 0.92;
-      radio = cordon ? R : R + T / 2 + 0.035;
-      items.forEach((it) => (it.w = ch(it.ch) ? ancho * 1.06 : ancho * 0.6));
-    } else {
-      radio = cordon ? R + r0 * 0.35 : R + T / 2 + 0.03;
-      items.forEach((it) => (it.w = ch(it.ch) ? this.anchoLetraMetal(it.ch) + 0.018 : 0.06));
-    }
-    function ch(c) { return c !== " "; }
-    // con dijes en cordón dejamos un hueco central para la argolla
-    const hayColg = this.cantidadColgantes() > 0;
-    const hueco = cordon && hayColg && items.length ? 0.05 : 0;
-    let total = items.reduce((a, it) => a + it.w, 0) + hueco;
-    let x = -total / 2;
-    const mitad = Math.ceil(items.length / 2);
-    items.forEach((it, i) => {
-      if (i === mitad && hueco) x += hueco;
-      it.th = Math.PI / 2 - (x + it.w / 2) / radio;
-      x += it.w;
+    // tramo superpuesto + colitas (el cordón da la vuelta y se cruza)
+    const th = -Math.PI / 2;
+    const R2 = R + rc * 2.15;
+    const ext = 0.46;
+    const tramo = barrido({ R: R2, th0: th - ext, th1: th + ext, segs: Math.round(K * (ext / Math.PI) * 6), ring: 16, perfil, color });
+    g.add(new THREE.Mesh(tramo, mat));
+    const punta = geo("punta-" + rc, () => new THREE.SphereGeometry(rc * 1.05, 16, 12));
+    [th - ext, th + ext].forEach((a) => {
+      const p = new THREE.Mesh(punta, matCordon("#" + oscuro.getHexString()));
+      p.position.set(R2 * Math.cos(a), 0, R2 * Math.sin(a));
+      g.add(p);
     });
-    return { items, radio };
+    // dos nudos corredizos (espirales de cordón)
+    const vuelta = geo("vuelta-" + rc, () => new THREE.TorusGeometry(rc * 2.05, rc * 0.92, 12, 28));
+    const mNudo = matCordon("#" + base.clone().multiplyScalar(0.9).getHexString());
+    [th - 0.2, th + 0.2].forEach((a) => {
+      const nudo = new THREE.Group();
+      for (let i = 0; i < 5; i++) {
+        const v = new THREE.Mesh(vuelta, mNudo);
+        v.rotation.y = Math.PI / 2;
+        v.rotation.z = (i % 2 ? 1 : -1) * 0.12;
+        v.position.x = (i - 2) * rc * 1.55;
+        nudo.add(v);
+      }
+      const rr = R + rc * 1.07;
+      nudo.position.set(rr * Math.cos(a), 0, rr * Math.sin(a));
+      nudo.rotation.y = Math.PI / 2 - a;
+      g.add(nudo);
+    });
+    this.cordonObj = this.sombras(g);
+    this.group.add(g);
   }
 
-  cantidadColgantes() {
-    const c = this.cfg;
-    const ch = byId(this.D.chapitas, c.chapita);
-    return (c.dijes || []).length + (ch && ch.forma !== "ninguna" ? 1 : 0);
+  /* --------- la fila: letras al medio, cuentas a los costados --------- */
+  secuencia() {
+    const D = this.D, c = this.cfg, { R } = this.m;
+    const estilo = byId(D.letras.estilos, c.estiloLetras) || D.letras.estilos[0];
+    const paleta = byId(D.paletas, c.paleta) || D.paletas[0];
+    const texto = [...(c.letras || "").toUpperCase()].filter((ch) => ch.trim());
+    const centro = [];
+    texto.forEach((ch, i) => {
+      if (i) centro.push({ clave: `e${i}`, cuenta: paleta.espaciador, w: ANCHO_CUENTA[paleta.espaciador.tipo] });
+      const color = estilo.colores[i % estilo.colores.length];
+      centro.push({ clave: `L${i}:${ch}:${color}`, letra: ch, color, w: this.anchoLetra(ch) + 0.008 });
+    });
+    const gap = 0.004;
+    const largoCentro = centro.reduce((a, it) => a + it.w + gap, 0);
+    // la parte con cuentas cubre ~60% del collar
+    const lado = Math.max(0.28, (0.6 * TAU * R - largoCentro) / 2);
+    const especiales = (c.detalles || []).map((id) => byId(D.detalles, id)).filter(Boolean);
+    const slots = [1, 5, 9];
+    const costado = [];
+    let usado = 0, k = 0;
+    while (usado < lado && k < 60) {
+      const si = slots.indexOf(k);
+      const cuenta = si >= 0 && especiales[si] ? especiales[si] : paleta.cuentas[k % paleta.cuentas.length];
+      const w = ANCHO_CUENTA[cuenta.tipo] || 0.08;
+      costado.push({ k, cuenta, w });
+      usado += w + gap;
+      k++;
+    }
+    // ubicar: s = distancia sobre el aro desde el frente
+    const items = [];
+    let s = -largoCentro / 2;
+    centro.forEach((it) => { items.push({ ...it, s: s + it.w / 2 }); s += it.w + gap; });
+    [1, -1].forEach((lado) => {
+      let d = centro.length ? largoCentro / 2 : gap / 2;
+      costado.forEach((it) => {
+        items.push({ clave: `${lado > 0 ? "d" : "i"}${it.k}:${it.cuenta.tipo}:${it.cuenta.color}`, cuenta: it.cuenta, w: it.w, s: lado * (d + it.w / 2), orden: it.k });
+        d += it.w + gap;
+      });
+    });
+    this.altoCentro = texto.length ? 0.1 : 0.05;
+    return items.map((it) => ({ ...it, th: Math.PI / 2 - it.s / R }));
   }
 
-  anchoLetraMetal(ch) {
-    const g = this.geoLetraMetal(ch);
-    return g.boundingBox.max.x - g.boundingBox.min.x;
-  }
-
-  geoLetraMetal(ch) {
-    const { W, cordon } = this.m;
-    const size = cordon ? 0.15 : W * 0.78;
-    const k = `lm-${ch}-${size.toFixed(3)}`;
-    if (!geoCache.has(k)) {
-      const g = new TextGeometry(ch, { font: this.ctx.fuente, size, depth: 0.028, curveSegments: 8, bevelEnabled: true, bevelThickness: 0.008, bevelSize: 0.006, bevelSegments: 3 });
+  geoLetra(ch) {
+    return geo("letra-" + ch, () => {
+      const g = new TextGeometry(ch, {
+        font: this.ctx.fuente, size: 0.16, depth: 0.045, curveSegments: 10,
+        bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.017, bevelSegments: 6,
+      });
       g.computeBoundingBox();
       const b = g.boundingBox;
       g.translate(-(b.max.x + b.min.x) / 2, -(b.max.y + b.min.y) / 2, -(b.max.z + b.min.z) / 2);
       g.computeBoundingBox();
-      geoCache.set(k, g);
-    }
-    return geoCache.get(k);
+      return g;
+    });
+  }
+  anchoLetra(ch) {
+    const b = this.geoLetra(ch).boundingBox;
+    return b.max.x - b.min.x;
   }
 
-  crearLetra(ch, estilo, i) {
-    const { W, cordon } = this.m;
-    const o = new THREE.Group();
-    if (ch === " ") return o;
-    if (estilo.tipo === "cubo") {
-      const s = cordon ? 0.15 : W * 0.95;
-      const base = Array.isArray(estilo.base) ? estilo.base[i % estilo.base.length] : estilo.base;
-      const kg = `cubo-${s.toFixed(3)}-${cordon}`;
-      if (!geoCache.has(kg)) {
-        geoCache.set(kg, cordon ? new RoundedBoxGeometry(s, s, s, 3, s * 0.18) : new RoundedBoxGeometry(s * 0.92, W * 1.14, 0.07, 3, 0.02));
-      }
-      o.add(new THREE.Mesh(geoCache.get(kg), matAcrilico(base)));
-      const kt = `lc-${ch}-${s.toFixed(3)}`;
-      if (!geoCache.has(kt)) {
-        const g = new TextGeometry(ch, { font: this.ctx.fuente, size: s * 0.58, depth: 0.01, curveSegments: 8, bevelEnabled: false });
-        g.computeBoundingBox();
-        const b = g.boundingBox;
-        g.translate(-(b.max.x + b.min.x) / 2, -(b.max.y + b.min.y) / 2, 0);
-        geoCache.set(kt, g);
-      }
-      const t = new THREE.Mesh(geoCache.get(kt), matPintura(estilo.letra));
-      t.position.z = (cordon ? s / 2 : 0.035) - 0.004;
-      o.add(t);
-    } else {
-      o.add(new THREE.Mesh(this.geoLetraMetal(ch), matMetal(estilo.acabado)));
-    }
-    return this.sombras(o);
-  }
-
-  construirLetras(rehacer) {
-    const texto = (this.cfg.letras || "").toUpperCase();
-    const estilo = byId(this.D.letras.estilos, this.cfg.estiloLetras) || this.D.letras.estilos[0];
-    const { items, radio } = this.layoutLetras(texto, estilo);
-    this.radioLetras = radio;
-
-    // emparejar letras viejas con nuevas para que las que quedan se deslicen
-    const viejas = rehacer ? [] : this.letras.slice();
-    if (rehacer) this.letras.forEach((l) => this.sacarLetra(l));
-    const nuevas = [];
-    items.forEach((it, i) => {
-      let mejor = -1, dist = Infinity;
-      viejas.forEach((l, j) => {
-        if (l && l.ch === it.ch) {
-          const d = Math.abs(l.idx - i);
-          if (d < dist) { dist = d; mejor = j; }
-        }
-      });
-      if (mejor >= 0 && dist <= 2) {
-        const l = viejas[mejor];
-        viejas[mejor] = null;
-        l.thT = it.th; l.idx = i;
-        // los cubos pastel cambian de color según la posición: rehacer si cambia
-        nuevas.push(l);
-      } else {
-        const obj = this.crearLetra(it.ch, estilo, i);
-        const l = { obj, ch: it.ch, th: it.th, thT: it.th, idx: i, dy: 0 };
-        this.letrasGrupo.add(obj);
-        if (!this.instant && it.ch !== " ") {
+  construirFila(rehacer) {
+    const items = this.secuencia();
+    const { R } = this.m;
+    const vivas = new Set();
+    items.forEach((it, idx) => {
+      vivas.add(it.clave);
+      let p = this.piezas.get(it.clave);
+      if (!p) {
+        const obj = it.letra ? new THREE.Group().add(new THREE.Mesh(this.geoLetra(it.letra), matAcrilico(it.color))) : crearCuenta(it.cuenta);
+        this.sombras(obj);
+        this.fila.add(obj);
+        p = { obj, th: it.th, thT: it.th, dy: 0, spin: 0 };
+        this.piezas.set(it.clave, p);
+        if (!this.instant) {
           obj.scale.setScalar(0.001);
-          l.dy = 0.5;
-          const delay = rehacer ? i * 0.05 : 0;
-          this.tweens.add(0.7, (p) => {
-            obj.scale.setScalar(Math.max(0.001, ease.outElastic(p)));
-            l.dy = 0.5 * (1 - ease.outBounce(Math.min(1, p * 1.25)));
-            l.spin = (1 - ease.outCubic(p)) * 1.2;
+          // cascada desde el centro hacia los costados
+          const delay = rehacer ? Math.abs(it.s) * 0.45 : it.letra ? 0 : 0.05 + (it.orden || 0) * 0.012;
+          const alto = it.letra ? 0.45 : 0.25;
+          p.dy = alto;
+          this.tweens.add(it.letra ? 0.7 : 0.5, (q) => {
+            obj.scale.setScalar(Math.max(0.001, it.letra ? ease.outElastic(q) : ease.outBack(Math.min(1, q * 1.3))));
+            p.dy = alto * (1 - ease.outBounce(Math.min(1, q * 1.2)));
+            p.spin = it.letra ? (1 - ease.outCubic(q)) * 1.3 : 0;
           }, { delay });
         }
-        nuevas.push(l);
       }
+      p.thT = it.th;
     });
-    viejas.forEach((l) => l && this.sacarLetra(l));
-    this.letras = nuevas;
-    this.ubicarLetras(0, true);
+    for (const [k, p] of this.piezas) {
+      if (vivas.has(k)) continue;
+      this.piezas.delete(k);
+      if (this.instant) { this.quitar(p.obj); continue; }
+      const o = p.obj, s0 = o.scale.x;
+      this.tweens.add(0.2, (q) => o.scale.setScalar(Math.max(0.001, s0 * (1 - ease.inCubic(q)))), { done: () => this.quitar(o) });
+    }
+    this.radioFila = R;
+    this.ubicarFila(0);
   }
 
-  sacarLetra(l) {
-    if (this.instant) return this.quitar(l.obj);
-    const o = l.obj;
-    const s0 = o.scale.x;
-    this.tweens.add(0.22, (p) => {
-      o.scale.setScalar(Math.max(0.001, s0 * (1 - ease.inCubic(p))));
-      o.position.y += 0.01;
-    }, { done: () => this.quitar(o) });
-  }
-
-  ubicarLetras(dt, inst) {
-    const r = this.radioLetras || this.m.R;
-    for (const l of this.letras) {
-      l.th = inst && this.instant ? l.thT : dt ? damp(l.th, l.thT, 12, dt) : l.th;
-      if (this.instant) l.th = l.thT;
-      l.obj.position.set(r * Math.cos(l.th), l.dy || 0, r * Math.sin(l.th));
-      l.obj.rotation.set(0, Math.PI / 2 - l.th + (l.spin || 0), 0);
+  ubicarFila(dt) {
+    const r = this.radioFila;
+    for (const p of this.piezas.values()) {
+      p.th = dt && !this.instant ? damp(p.th, p.thT, 11, dt) : p.thT;
+      p.obj.position.set(r * Math.cos(p.th), p.dy || 0, r * Math.sin(p.th));
+      p.obj.rotation.set(0, Math.PI / 2 - p.th + (p.spin || 0), 0);
     }
   }
 
-  /* --------- dijes y chapita --------- */
-  construirColgantes(rehacer, prev) {
+  /* --------- dijes colgantes al medio --------- */
+  crearDije(d) {
+    const g = new THREE.Group();
+    const formas = { huella: () => formaHuella(0.52), corazon: () => formaCorazon(0.42), hueso: () => formaHueso(0.55), estrella: () => formaEstrella(0.95) };
+    const def = formas[d.forma]();
+    const borde = new THREE.Mesh(inflado("dije-" + d.forma, def, 0.014, 0.008, 3), matMetal(d.borde));
+    const b = borde.geometry.boundingBox;
+    const alto = b.max.y - b.min.y;
+    const esmalte = new THREE.Mesh(inflado("dije-" + d.forma, def, 0.014, 0.008, 3), matEsmalte(d.color));
+    esmalte.scale.set(0.8, 0.8, 1.15);
+    g.add(borde, esmalte);
+    g.position.y = -alto / 2;
+    const w = new THREE.Group();
+    w.add(g);
+    return w;
+  }
+
+  construirColgantes() {
     const c = this.cfg;
-    const quiero = [];
-    const ch = byId(this.D.chapitas, c.chapita);
-    if (ch && ch.forma !== "ninguna") quiero.push({ key: `chapita:${ch.id}:${c.nombre || ""}:${c.telefono || ""}`, tipo: "chapita", item: ch });
-    (c.dijes || []).forEach((id) => {
-      const d = byId(this.D.dijes, id);
-      if (d) quiero.push({ key: `dije:${id}`, tipo: "dije", item: d });
-    });
-    // en abanico: la chapita al medio y los dijes abiertos a los costados
-    const hayChapita = quiero.length && quiero[0].tipo === "chapita";
-    const dijesN = quiero.length - (hayChapita ? 1 : 0);
-    const angDijes = hayChapita
-      ? [-0.62, 0.62, -1.0, 1.0]
-      : dijesN === 1 ? [0] : dijesN === 2 ? [-0.28, 0.28] : [0, -0.5, 0.5];
-    let k = 0;
-    const orden = quiero.map((q) => {
-      if (q.tipo === "chapita") return { ...q, x: 0, rest: 0, z: 0 };
-      const rest = angDijes[k] ?? 0;
-      k++;
-      return { ...q, x: Math.sign(rest) * 0.012, rest, z: hayChapita ? 0.024 + k * 0.006 : k * 0.006 };
-    });
-
-    const vivas = new Set(orden.map((q) => q.key));
+    const ids = (c.dijes || []).filter((id) => byId(this.D.dijes, id));
+    const angs = ids.length === 2 ? [-0.32, 0.32] : [0];
+    const vivas = new Set(ids);
     for (const [k, h] of this.colgantes) {
-      if (!vivas.has(k) || rehacer) {
-        this.colgantes.delete(k);
-        if (this.instant || rehacer) this.quitar(h.pivot);
-        else {
-          const o = h.pivot;
-          this.tweens.add(0.25, (p) => o.scale.setScalar(Math.max(0.001, 1 - ease.inCubic(p))), { done: () => this.quitar(o) });
-        }
-      }
+      if (vivas.has(k)) continue;
+      this.colgantes.delete(k);
+      if (this.instant) { this.quitar(h.pivot); continue; }
+      const o = h.pivot;
+      this.tweens.add(0.25, (p) => o.scale.setScalar(Math.max(0.001, 1 - ease.inCubic(p))), { done: () => this.quitar(o) });
     }
-    // la argolla cambia de color con la hebilla
-    if (prev && prev.hebilla !== c.hebilla) this.construirArgolla();
-
-    orden.forEach((q, i) => {
-      let h = this.colgantes.get(q.key);
+    const y0 = -this.altoCentro - 0.012;
+    this.pivote = new THREE.Vector3(0, y0, this.m.R + 0.012);
+    ids.forEach((id, i) => {
+      let h = this.colgantes.get(id);
       if (!h) {
         const pivot = new THREE.Group();
-        const aro = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.0055, 8, 28), matMetal(this.acabadoArgolla()));
+        const aro = new THREE.Mesh(geo("aro", () => new THREE.TorusGeometry(0.022, 0.005, 8, 28)), matMetal(byId(this.D.dijes, id).borde));
         aro.rotation.y = Math.PI / 2;
-        aro.position.y = -0.028;
+        aro.position.y = -0.018;
         pivot.add(aro);
-        const cuerpo = q.tipo === "chapita" ? this.crearChapita(q.item) : this.crearDije(q.item);
-        cuerpo.position.y = -0.05;
+        const cuerpo = this.crearDije(byId(this.D.dijes, id));
+        cuerpo.position.y = -0.034;
         pivot.add(cuerpo);
         this.sombras(pivot);
-        h = { pivot, ax: 0, axV: 0, az: q.rest, azV: 0, x: q.x, xT: q.x, z: q.z, rest: q.rest, restT: q.rest };
-        this.colgantes.set(q.key, h);
+        h = { pivot, ax: 0, axV: 0, az: angs[i], azV: 0, rest: angs[i], restT: angs[i], z: i * 0.006 };
+        this.colgantes.set(id, h);
         this.colgGrupo.add(pivot);
         if (!this.instant) {
           pivot.scale.setScalar(0.001);
-          h.drop = 0.45;
+          h.drop = 0.4;
           this.tweens.add(0.75, (p) => {
             pivot.scale.setScalar(Math.max(0.001, ease.outBack(Math.min(1, p * 1.4))));
-            h.drop = 0.45 * (1 - ease.outBounce(p));
+            h.drop = 0.4 * (1 - ease.outBounce(p));
           }, { done: () => { h.azV += (Math.random() - 0.5) * 8; h.axV += 3; } });
         }
       }
-      h.xT = q.x;
-      h.restT = q.rest;
-      h.zT = q.z;
+      h.restT = angs[i];
     });
-    if (!rehacer && prev && this.cantidadColgantesDe(prev) !== this.cantidadColgantes() && this.m.cordon) {
-      this.construirLetras(false);
-    }
     this.ubicarColgantes(0);
-  }
-
-  cantidadColgantesDe(c) {
-    const ch = byId(this.D.chapitas, c.chapita);
-    return (c.dijes || []).length + (ch && ch.forma !== "ninguna" ? 1 : 0);
-  }
-
-  crearChapita(ch) {
-    const def = FORMAS_CHAPITA[ch.forma](1);
-    const depth = 0.028, bevel = 0.012;
-    const g = new THREE.Group();
-    g.add(new THREE.Mesh(extruir(`ch-${ch.forma}`, def, depth, bevel), matMetal(ch.acabado)));
-    const frente = depth / 2 + bevel - 0.003;
-    const cy = -def.top + (def.textoY || 0);
-    const nombre = (this.cfg.nombre || "").trim();
-    if (nombre) g.add(this.texto(nombre, def.ancho, def.alto, ch.acabado, cy, frente, false));
-    const tel = (this.cfg.telefono || "").trim();
-    if (tel) g.add(this.texto(tel, def.ancho * 1.05, def.alto * 0.55, ch.acabado, cy, -frente, true));
-    return g;
-  }
-
-  texto(str, maxW, maxH, acabado, cy, z, dorso) {
-    const g = new TextGeometry(str, { font: this.ctx.fuente, size: 0.1, depth: 0.006, curveSegments: 6, bevelEnabled: false });
-    g.computeBoundingBox();
-    const b = g.boundingBox;
-    g.translate(-(b.max.x + b.min.x) / 2, -(b.max.y + b.min.y) / 2, 0);
-    const k = Math.min(maxW / (b.max.x - b.min.x), maxH / (b.max.y - b.min.y));
-    const m = new THREE.Mesh(g, matGrabado(acabado));
-    m.scale.set(k, k, 1);
-    m.position.set(0, cy, z);
-    if (dorso) m.rotation.y = Math.PI;
-    return m;
-  }
-
-  crearDije(d) {
-    const g = new THREE.Group();
-    const mat = d.acabado ? matMetal(d.acabado) : matEsmalte(d.color);
-    if (d.forma === "cascabel") {
-      const r = 0.085;
-      const esfera = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 28), mat);
-      esfera.position.y = -r;
-      g.add(esfera);
-      const oscuro = new THREE.MeshStandardMaterial({ color: "#1a1206", roughness: 0.6 });
-      const ranura = new THREE.Mesh(new THREE.CapsuleGeometry(0.009, r * 0.9, 4, 10), oscuro);
-      ranura.rotation.z = Math.PI / 2;
-      ranura.position.set(0, -r * 1.42, r * 0.71);
-      g.add(ranura);
-      const agujero = new THREE.Mesh(new THREE.SphereGeometry(0.014, 12, 8), oscuro);
-      agujero.position.set(0, -r * 1.62, r * 0.62);
-      g.add(agujero);
-      const linea = new THREE.Mesh(new THREE.TorusGeometry(r * 1.002, 0.004, 6, 40), mat);
-      linea.rotation.x = Math.PI / 2;
-      linea.position.y = -r;
-      g.add(linea);
-    } else {
-      const def = FORMAS_DIJE[d.forma]();
-      g.add(new THREE.Mesh(extruir(`dj-${d.forma}`, def, 0.022, 0.01), mat));
-      if (d.forma === "flor") {
-        const centro = new THREE.Mesh(new THREE.SphereGeometry(0.034, 24, 16), matEsmalte("#f6c945"));
-        centro.scale.z = 0.7;
-        centro.position.set(0, -def.top, 0.02);
-        g.add(centro);
-      }
-    }
-    if (d.modelo) this.cargarModelo(d, g);
-    return g;
-  }
-
-  // Si el dije tiene un .glb propio, reemplaza la forma generada
-  cargarModelo(d, g) {
-    this.ctx.gltf.loadAsync(d.modelo).then((gl) => {
-      const m = gl.scene;
-      const box = new THREE.Box3().setFromObject(m);
-      const size = box.getSize(new THREE.Vector3());
-      const k = 0.24 / Math.max(size.x, size.y, size.z);
-      m.scale.setScalar(k);
-      const c = box.getCenter(new THREE.Vector3());
-      m.position.set(-c.x * k, -box.max.y * k, -c.z * k);
-      g.clear();
-      g.add(this.sombras(m));
-    }).catch(() => {});
   }
 
   ubicarColgantes(dt) {
     for (const h of this.colgantes.values()) {
-      h.x = dt ? damp(h.x, h.xT, 10, dt) : h.xT;
       h.rest = dt ? damp(h.rest, h.restT, 6, dt) : h.restT;
-      h.z = dt ? damp(h.z, h.zT ?? h.z, 10, dt) : h.zT ?? h.z;
-      h.pivot.position.set(this.pivote.x + h.x, this.pivote.y + (h.drop || 0), this.pivote.z + h.z);
+      h.pivot.position.set(this.pivote.x, this.pivote.y + (h.drop || 0), this.pivote.z + h.z);
       h.pivot.rotation.set(h.ax, 0, h.az);
     }
   }
 
   /* --------- física de péndulo --------- */
   fisica(dt, w, alfa, t) {
-    const g = 9.8, L = 0.3, c = 2.2;
+    const g = 9.8, L = 0.22, c = 2.4;
     const r = this.pivote ? this.pivote.z : 1;
     const aOut = w * w * r;
     const aTan = -alfa * r;
     const sub = 3, h = dt / sub;
     for (const p of this.colgantes.values()) {
-      const brisa = Math.sin(t * 1.3 + p.x * 20) * 0.15;
+      const brisa = Math.sin(t * 1.3 + p.rest * 7) * 0.15;
       for (let i = 0; i < sub; i++) {
         const axA = -(g / L) * Math.sin(p.ax) - c * p.axV - (aOut / L) * Math.cos(p.ax);
         const azA = -(g / L) * Math.sin(p.az - p.rest) - c * p.azV + ((aTan + brisa) / L) * Math.cos(p.az);
         p.axV += axA * h; p.azV += azA * h;
         p.ax = clamp(p.ax + p.axV * h, -0.7, 0.45);
-        p.az = clamp(p.az + p.azV * h, -1.6, 1.6);
+        p.az = clamp(p.az + p.azV * h, -1.5, 1.5);
       }
     }
   }
 
   update(dt, w, alfa, t) {
     this.tweens.update(dt);
-    this.ubicarLetras(dt);
+    this.ubicarFila(dt);
     this.fisica(dt, w, alfa, t);
     this.ubicarColgantes(dt);
   }
@@ -1020,14 +692,14 @@ class Collar {
 /* Visor: escena, cámara, interacción                                  */
 /* ------------------------------------------------------------------ */
 const VISTAS = {
-  general: { target: [0, -0.3, 0], dist: 5.1, elev: 0.36 },
-  talle: { target: [0, -0.3, 0], dist: 5.1, elev: 0.36 },
-  correa: { target: [0, -0.18, 0], dist: 4.3, elev: 0.42 },
-  cierre: { target: [0, -0.02, 0.85], dist: 2.4, elev: 0.3, yaw: Math.PI },
-  letras: { target: [0, -0.04, 0.9], dist: 2.5, elev: 0.14, yaw: 0 },
-  dijes: { target: [0, -0.42, 0.9], dist: 2.7, elev: 0.12, yaw: 0 },
-  chapita: { target: [0, -0.4, 0.95], dist: 2.45, elev: 0.08, yaw: 0 },
-  foto: { target: [0, -0.3, 0], dist: 4.7, elev: 0.42 },
+  general: { target: [0, -0.25, 0], dist: 5.0, elev: 0.38 },
+  talle: { target: [0, -0.25, 0], dist: 5.0, elev: 0.38 },
+  cordon: { target: [0, -0.02, 0.8], dist: 2.5, elev: 0.3, yaw: Math.PI },
+  letras: { target: [0, 0, 0.95], dist: 2.05, elev: 0.1, yaw: 0 },
+  cuentas: { target: [0, -0.05, 0.55], dist: 3.5, elev: 0.3, yaw: 0 },
+  detalles: { target: [0, -0.05, 0.6], dist: 3.2, elev: 0.26, yaw: 0 },
+  dijes: { target: [0, -0.22, 0.95], dist: 2.3, elev: 0.06, yaw: 0 },
+  foto: { target: [0, -0.2, 0.1], dist: 3.4, elev: 0.55 },
 };
 
 export function soportaWebGL() {
@@ -1074,9 +746,9 @@ export async function crearVisor(contenedor, D, { fuente }) {
   scene.add(rim);
   scene.add(new THREE.HemisphereLight("#fff8f0", "#d9c3a8", 0.35));
 
-  const piso = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.13 }));
+  const piso = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.1 }));
   piso.rotation.x = -Math.PI / 2;
-  piso.position.y = -1.32;
+  piso.position.y = -0.6;
   piso.receiveShadow = true;
   scene.add(piso);
 
@@ -1224,7 +896,7 @@ export async function crearVisor(contenedor, D, { fuente }) {
     const yaw0 = rig.rotation.y, pos0 = rig.position.clone(), rot0 = rig.rotation.x, s0 = rig.scale.clone();
     rig.remove(collar.group);
     rig.add(temp.group);
-    rig.rotation.set(0, -0.55, 0);
+    rig.rotation.set(0, -0.2, 0);
     rig.position.set(0, 0, 0);
     rig.scale.setScalar(1);
     const cam0 = camera.clone();

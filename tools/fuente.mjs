@@ -1,5 +1,5 @@
-// Convierte la tipografía Nunito Black a formato "typeface JSON" para el texto 3D de Three.js.
-// Uso: node tools/fuente.mjs <ruta-woff> assets/fonts/nunito-black.typeface.json
+// Convierte una tipografía (woff) a formato "typeface JSON" para el texto 3D de Three.js.
+// Uso: node tools/fuente.mjs <ruta-woff> <salida.json> [nombre]
 import fs from "node:fs";
 import opentype from "opentype.js";
 
@@ -32,14 +32,14 @@ fs.writeFileSync(
   salida,
   JSON.stringify({
     glyphs,
-    familyName: "Nunito Black",
+    familyName: process.argv[4] || "Fuente 3D",
     ascender: r(font.ascender * scale),
     descender: r(font.descender * scale),
     underlinePosition: font.tables.post.underlinePosition,
     underlineThickness: font.tables.post.underlineThickness,
     boundingBox: { xMin: head.xMin, xMax: head.xMax, yMin: head.yMin, yMax: head.yMax },
     resolution: 1000,
-    original_font_information: { format: 0, copyright: "Nunito — SIL Open Font License 1.1" },
+    original_font_information: { format: 0, copyright: "SIL Open Font License 1.1" },
   })
 );
 console.log("glifos:", Object.keys(glyphs).length);

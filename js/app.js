@@ -7,27 +7,27 @@ const fmt = (n) => money.format(n);
 const byId = (list, id) => list.find((x) => x.id === id);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 
-const LS_CART = "srb3d-carrito";
-const LS_CFG = "srb3d-armado";
+const LS_CART = "srb-carrito-v3";
+const LS_CFG = "srb-armado-v3";
+const FUENTE = "assets/fonts/fredoka-bold.typeface.json";
 
 const PASOS = [
   { id: "talle", titulo: "Talle", vista: "talle" },
-  { id: "correa", titulo: "Material", vista: "correa" },
-  { id: "cierre", titulo: "Cierre", vista: "cierre" },
-  { id: "letras", titulo: "Letras", vista: "letras" },
-  { id: "dijes", titulo: "Dijes", vista: "dijes" },
-  { id: "chapita", titulo: "Chapita", vista: "chapita" },
+  { id: "cordon", titulo: "Cordón", vista: "cordon" },
+  { id: "letras", titulo: "Nombre", vista: "letras" },
+  { id: "cuentas", titulo: "Cuentas", vista: "cuentas" },
+  { id: "detalles", titulo: "Detalles", vista: "detalles" },
+  { id: "dijes", titulo: "Dije", vista: "dijes" },
 ];
+
+const BASE = { talle: "S", cordon: D.cordones[0].id, letras: "", estiloLetras: D.letras.estilos[0].id, paleta: D.paletas[0].id, detalles: [], dijes: [] };
 
 /* ---------------- Estado ---------------- */
 const leer = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
 let carrito = leer(LS_CART, []);
-let cfg = Object.assign(
-  { talle: "M", correa: "co-coral", hebilla: "traba-plateada", letras: "", estiloLetras: D.letras.estilos[0].id, dijes: [], chapita: "hueso-plata", nombre: "", telefono: "" },
-  leer(LS_CFG, {})
-);
+let cfg = Object.assign({}, BASE, D.sugeridos[0] ? D.sugeridos[0].config : {}, leer(LS_CFG, {}));
 let paso = 0;
-let tabMaterial = null;
+let tabTipo = null;
 let visor = null;
 
 function guardar() {
@@ -35,32 +35,32 @@ function guardar() {
     localStorage.setItem(LS_CART, JSON.stringify(carrito));
     localStorage.setItem(LS_CFG, JSON.stringify(cfg));
   } catch {
-    // sin espacio: guardamos el carrito sin fotos
     try { localStorage.setItem(LS_CART, JSON.stringify(carrito.map((it) => ({ ...it, foto: null })))); } catch {}
   }
 }
 
 /* ---------------- Stock ---------------- */
-const formaDe = (c = cfg) => byId(D.materiales, byId(D.correas, c.correa).material).forma;
 const soloLetras = (s) => (s || "").toUpperCase().replace(/[^A-ZÑ0-9 ]/g, "");
 const contarLetras = (s) => [...soloLetras(s)].filter((c) => c !== " ").length;
 
+// cuántas unidades de algo ya están reservadas en el carrito
 function usado(tipo, id, talle) {
   return carrito.reduce((acc, it) => {
     const c = it.cfg;
     let n = 0;
-    if (tipo === "correa") n = c.correa === id && c.talle === talle ? 1 : 0;
+    if (tipo === "cordon") n = c.cordon === id && c.talle === talle ? 1 : 0;
+    else if (tipo === "paleta") n = c.paleta === id ? 1 : 0;
+    else if (tipo === "detalle") n = (c.detalles || []).filter((d) => d === id).length;
     else if (tipo === "dije") n = (c.dijes || []).filter((d) => d === id).length;
-    else n = c[tipo] === id ? 1 : 0;
     return acc + n * it.cant;
   }, 0);
 }
 function disponible(tipo, id, talle) {
-  if (tipo === "correa") return (byId(D.correas, id).stock[talle] || 0) - usado("correa", id, talle);
-  const lista = { hebilla: D.hebillas, chapita: D.chapitas, dije: D.dijes }[tipo];
+  if (tipo === "cordon") return (byId(D.cordones, id).stock[talle] || 0) - usado("cordon", id, talle);
+  const lista = { paleta: D.paletas, detalle: D.detalles, dije: D.dijes }[tipo];
   return byId(lista, id).stock - usado(tipo, id);
 }
-const hayStockTalle = (t) => D.correas.some((c) => disponible("correa", c.id, t) > 0);
+const hayStockTalle = (t) => D.cordones.some((c) => disponible("cordon", c.id, t) > 0);
 
 function stockLetra(estiloId, ch) {
   const e = byId(D.letras.estilos, estiloId);
@@ -69,93 +69,84 @@ function stockLetra(estiloId, ch) {
   return base - enCarrito;
 }
 function letrasSinStock(c = cfg) {
-  const faltan = [];
   const cuenta = {};
-  for (const ch of soloLetras(c.letras)) {
-    if (ch === " ") continue;
-    cuenta[ch] = (cuenta[ch] || 0) + 1;
-  }
-  for (const [ch, n] of Object.entries(cuenta)) {
-    if (stockLetra(c.estiloLetras, ch) < n) faltan.push(ch);
-  }
-  return faltan;
+  for (const ch of soloLetras(c.letras)) if (ch !== " ") cuenta[ch] = (cuenta[ch] || 0) + 1;
+  return Object.entries(cuenta).filter(([ch, n]) => stockLetra(c.estiloLetras, ch) < n).map(([ch]) => ch);
 }
 
 function normalizar() {
   if (!byId(D.talles, cfg.talle) || !hayStockTalle(cfg.talle)) cfg.talle = (D.talles.find((t) => hayStockTalle(t.id)) || D.talles[0]).id;
-  const c = byId(D.correas, cfg.correa);
-  if (!c || disponible("correa", c.id, cfg.talle) <= 0) {
-    const mat = c ? c.material : D.materiales[0].id;
-    cfg.correa = (D.correas.find((x) => x.material === mat && disponible("correa", x.id, cfg.talle) > 0) ||
-      D.correas.find((x) => disponible("correa", x.id, cfg.talle) > 0) || D.correas[0]).id;
+  const co = byId(D.cordones, cfg.cordon);
+  if (!co || disponible("cordon", co.id, cfg.talle) <= 0) {
+    const tipo = co ? co.tipo : D.tiposCordon[0].id;
+    cfg.cordon = (D.cordones.find((x) => x.tipo === tipo && disponible("cordon", x.id, cfg.talle) > 0) ||
+      D.cordones.find((x) => disponible("cordon", x.id, cfg.talle) > 0) || D.cordones[0]).id;
   }
-  const forma = formaDe();
-  const h = byId(D.hebillas, cfg.hebilla);
-  if (!h || h.para !== forma || disponible("hebilla", h.id) <= 0) {
-    cfg.hebilla = (D.hebillas.find((x) => x.para === forma && disponible("hebilla", x.id) > 0) || D.hebillas.find((x) => x.para === forma)).id;
-  }
-  const ch = byId(D.chapitas, cfg.chapita);
-  if (!ch || disponible("chapita", ch.id) <= 0) cfg.chapita = "ninguna";
-  cfg.dijes = (cfg.dijes || []).filter((id) => byId(D.dijes, id) && disponible("dije", id) > 0).slice(0, D.maxDijes);
   if (!byId(D.letras.estilos, cfg.estiloLetras)) cfg.estiloLetras = D.letras.estilos[0].id;
   cfg.letras = soloLetras(cfg.letras).slice(0, D.letras.max);
-  if (!tabMaterial) tabMaterial = byId(D.correas, cfg.correa).material;
+  const pa = byId(D.paletas, cfg.paleta);
+  if (!pa || disponible("paleta", pa.id) <= 0) cfg.paleta = (D.paletas.find((p) => disponible("paleta", p.id) > 0) || D.paletas[0]).id;
+  cfg.detalles = [...new Set(cfg.detalles || [])].filter((id) => byId(D.detalles, id) && disponible("detalle", id) > 0).slice(0, D.maxDetalles);
+  cfg.dijes = [...new Set(cfg.dijes || [])].filter((id) => byId(D.dijes, id) && disponible("dije", id) > 0).slice(0, D.maxDijes);
+  if (!tabTipo) tabTipo = byId(D.cordones, cfg.cordon).tipo;
 }
 
 function precio(c = cfg) {
-  let p = byId(D.correas, c.correa).precio + byId(D.talles, c.talle).extra;
-  p += byId(D.hebillas, c.hebilla).precio;
+  let p = byId(D.cordones, c.cordon).precio + byId(D.talles, c.talle).extra;
   p += contarLetras(c.letras) * byId(D.letras.estilos, c.estiloLetras).precioLetra;
+  p += byId(D.paletas, c.paleta).precio;
+  p += (c.detalles || []).reduce((a, id) => a + byId(D.detalles, id).precio, 0);
   p += (c.dijes || []).reduce((a, id) => a + byId(D.dijes, id).precio, 0);
-  p += byId(D.chapitas, c.chapita).precio;
   return p;
 }
 
-/* ---------------- Íconos de las tarjetas ---------------- */
-const ACAB = { plateado: "#c7ccd4", dorado: "#e3b84b", rosado: "#e9a995", negro: "#222" };
-const svg = (inner) => `<svg viewBox="0 0 40 28" aria-hidden="true">${inner}</svg>`;
-function icCierre(h) {
-  const c = ACAB[h.acabado];
-  if (h.tipo === "clip") return svg(`<rect x="3" y="7" width="34" height="14" rx="4" fill="#222"/><path d="M16 7v14" stroke="#000" stroke-width="1.5"/><rect x="20" y="10" width="13" height="8" rx="2" fill="#333"/>`);
-  if (h.tipo === "traba") return svg(`<rect x="4" y="9" width="15" height="10" rx="5" fill="${c}"/><rect x="21" y="9" width="15" height="10" rx="5" fill="${c}"/><path d="M8 9v10M12 9v10M28 9v10M32 9v10" stroke="rgba(0,0,0,.18)"/>`);
-  return svg(`<rect x="6" y="5" width="16" height="18" rx="4" fill="none" stroke="${c}" stroke-width="3.5"/><path d="M14 14h21" stroke="${c}" stroke-width="3" stroke-linecap="round"/>`);
+/* ---------------- Íconos ---------------- */
+const svg = (inner, vb = "0 0 40 28") => `<svg viewBox="${vb}" aria-hidden="true">${inner}</svg>`;
+const GRAD = `<defs><radialGradient id="brillo" cx=".35" cy=".3" r=".7"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset=".45" stop-color="#fff" stop-opacity="0"/></radialGradient></defs>`;
+
+// una cuenta dibujada chiquita (para paletas y detalles)
+function cuentaSVG(c, x, y, r) {
+  const sh = `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#brillo)"/>`;
+  switch (c.tipo) {
+    case "pony": return `<rect x="${x - r}" y="${y - r * 1.05}" width="${r * 2}" height="${r * 2.1}" rx="${r * 0.75}" fill="${c.color}" stroke="rgba(0,0,0,.1)"/>${sh}`;
+    case "corazon": return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.color}" stroke="rgba(0,0,0,.08)"/><path transform="translate(${x} ${y + r * 0.1}) scale(${r / 11})" fill="${c.color2}" d="M0 7C-9 1-7-6-3-6c2 0 3 1.3 3 2.6C0-4.7 1-6 3-6c4 0 6 7-3 13z"/>`;
+    case "flor": return [0, 60, 120, 180, 240, 300].map((a) => `<ellipse cx="${x}" cy="${y - r * 0.55}" rx="${r * 0.4}" ry="${r * 0.55}" fill="${c.color}" stroke="rgba(0,0,0,.08)" transform="rotate(${a} ${x} ${y})"/>`).join("") + `<circle cx="${x}" cy="${y}" r="${r * 0.38}" fill="${c.color2}"/>`;
+    case "carita": return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.color}" stroke="rgba(0,0,0,.1)"/><circle cx="${x - r * 0.35}" cy="${y - r * 0.2}" r="${r * 0.13}" fill="${c.color2}"/><circle cx="${x + r * 0.35}" cy="${y - r * 0.2}" r="${r * 0.13}" fill="${c.color2}"/><path d="M${x - r * 0.45} ${y + r * 0.2}q${r * 0.45} ${r * 0.45} ${r * 0.9} 0" fill="none" stroke="${c.color2}" stroke-width="${r * 0.16}" stroke-linecap="round"/>`;
+    case "estrella": return `<path transform="translate(${x} ${y}) scale(${r / 10})" fill="${c.color}" stroke="rgba(0,0,0,.12)" stroke-linejoin="round" d="M0-10 2.9-4 9.5-3.1 4.7 1.5 5.9 8.1 0 5 -5.9 8.1-4.7 1.5-9.5-3.1-2.9-4z"/>`;
+    case "pelota": return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.color}" stroke="rgba(0,0,0,.1)"/><path d="M${x - r * 0.55} ${y - r * 0.8}q${r * 0.5} ${r * 0.8} 0 ${r * 1.6}M${x + r * 0.55} ${y - r * 0.8}q${-r * 0.5} ${r * 0.8} 0 ${r * 1.6}" fill="none" stroke="${c.color2}" stroke-width="${r * 0.14}" stroke-dasharray="${r * 0.2} ${r * 0.12}"/>`;
+    case "mono": return `<path transform="translate(${x} ${y}) scale(${r / 10})" fill="${c.color}" stroke="rgba(0,0,0,.12)" d="M0 0C-4-6-11-8-11-2S-4 6 0 0C4 6 11 4 11-2S4-6 0 0z"/><circle cx="${x}" cy="${y}" r="${r * 0.25}" fill="${c.color}" stroke="rgba(0,0,0,.15)"/>`;
+    case "perla": return `<circle cx="${x}" cy="${y}" r="${r * 0.9}" fill="${c.color}" stroke="rgba(0,0,0,.08)"/>${sh}`;
+    default: return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.color}" stroke="rgba(0,0,0,.1)"/>${sh}`;
+  }
 }
-const DIJE_SVG = {
-  estrella: (c) => `<path fill="${c}" d="M20 2l3.3 7 7.6.9-5.6 5.2 1.5 7.5L20 19l-6.8 3.6 1.5-7.5L9.1 9.9l7.6-.9z"/>`,
-  corazon: (c) => `<path fill="${c}" d="M20 25C6 16 8 3 15 3c3 0 5 2 5 4 0-2 2-4 5-4 7 0 9 13-5 22z"/>`,
-  huesito: (c) => `<path fill="${c}" d="M9 14a4.5 4.5 0 1 1 3.5-6h15a4.5 4.5 0 1 1 3.5 6 4.5 4.5 0 1 1-3.5 6h-15A4.5 4.5 0 1 1 9 14z"/>`,
-  luna: (c) => `<path fill="${c}" d="M22 3a11 11 0 1 0 0 22 14 14 0 0 1 0-22z"/>`,
-  flor: (c) => [0, 72, 144, 216, 288].map((r) => `<ellipse cx="20" cy="7.5" rx="4.5" ry="6" fill="${c}" transform="rotate(${r} 20 14)"/>`).join("") + `<circle cx="20" cy="14" r="3.4" fill="#f6c945"/>`,
-  cascabel: (c) => `<circle cx="20" cy="15" r="10" fill="${c}"/><path d="M12 17h16" stroke="#5a430c" stroke-width="1.6"/><circle cx="20" cy="21" r="1.8" fill="#3a2b06"/>`,
-  rayo: (c) => `<path fill="${c}" d="M23 2 11 16h7l-3 10 13-15h-7z"/>`,
+function icPaleta(p) {
+  const seq = [p.cuentas[0], p.espaciador, p.cuentas[1], p.cuentas[2], p.espaciador, p.cuentas[3]].filter(Boolean);
+  const w = 14 + seq.length * 15;
+  return svg(GRAD + `<path d="M2 15h${w}" stroke="#d8c9ae" stroke-width="1.5"/>` + seq.map((c, i) => cuentaSVG(c, 12 + i * 15, 15, 6.4)).join(""), `0 0 ${w + 6} 30`);
+}
+const icDetalle = (d) => svg(GRAD + `<path d="M0 14h40" stroke="#d8c9ae" stroke-width="1.4"/>` + cuentaSVG(d, 20, 14, 10.5));
+
+const DIJE_FORMA = {
+  huella: `<ellipse cx="20" cy="20" rx="7.8" ry="6.6"/><circle cx="11.5" cy="12.5" r="3.3"/><circle cx="16.8" cy="7.6" r="3.3"/><circle cx="23.2" cy="7.6" r="3.3"/><circle cx="28.5" cy="12.5" r="3.3"/>`,
+  corazon: `<path d="M20 26C6 17 8 4 15 4c3 0 5 2 5 4 0-2 2-4 5-4 7 0 9 13-5 22z"/>`,
+  hueso: `<path d="M9 15a4.5 4.5 0 1 1 3.5-6h15a4.5 4.5 0 1 1 3.5 6 4.5 4.5 0 1 1-3.5 6h-15A4.5 4.5 0 1 1 9 15z"/>`,
+  estrella: `<path d="M20 3l3.3 7 7.6.9-5.6 5.2 1.5 7.5L20 20l-6.8 3.6 1.5-7.5L9.1 10.9l7.6-.9z"/>`,
 };
-const icDije = (d) => svg(DIJE_SVG[d.forma](d.acabado ? ACAB[d.acabado] : d.color));
-function icChapita(c) {
-  const k = c.acabado ? ACAB[c.acabado] : "none";
-  switch (c.forma) {
-    case "hueso": return svg(`<path fill="${k}" d="M8 14a4.5 4.5 0 1 1 4-6h16a4.5 4.5 0 1 1 4 6 4.5 4.5 0 1 1-4 6H12a4.5 4.5 0 1 1-4-6z"/>`);
-    case "corazon": return svg(DIJE_SVG.corazon(k));
-    case "circulo": return svg(`<circle cx="20" cy="14" r="11" fill="${k}"/>`);
-    case "huella": return svg(`<g fill="${k}"><ellipse cx="20" cy="18" rx="7.5" ry="6.5"/><circle cx="12" cy="10" r="3.2"/><circle cx="17" cy="5.5" r="3.2"/><circle cx="23" cy="5.5" r="3.2"/><circle cx="28" cy="10" r="3.2"/></g>`);
-    default: return svg(`<circle cx="20" cy="14" r="10" fill="none" stroke="#bbb" stroke-width="2" stroke-dasharray="3 3"/>`);
-  }
-}
+const METAL = { dorado: "#d9ad45", plateado: "#c3c9d2" };
+const icDije = (d) => svg(`<g fill="${d.color}" stroke="${METAL[d.borde] || METAL.dorado}" stroke-width="2.2" stroke-linejoin="round">${DIJE_FORMA[d.forma] || DIJE_FORMA.huella}</g>`);
+
 function icEstilo(e) {
-  if (e.tipo === "cubo") {
-    const bases = Array.isArray(e.base) ? e.base : [e.base, e.base, e.base];
-    return svg(bases.slice(0, 3).map((b, i) => `<rect x="${3 + i * 12}" y="7" width="11" height="14" rx="2.5" fill="${b}" stroke="rgba(0,0,0,.12)"/><text x="${8.5 + i * 12}" y="17.5" font-size="9" font-weight="900" text-anchor="middle" fill="${e.letra}" font-family="Nunito">${"ABC"[i]}</text>`).join(""));
-  }
-  return svg(`<text x="20" y="21" font-size="17" font-weight="900" text-anchor="middle" fill="${ACAB[e.acabado]}" font-family="Nunito" stroke="rgba(0,0,0,.15)" stroke-width=".5">ABC</text>`);
+  return svg(["A", "B", "C"].map((l, i) => `<text x="${8 + i * 12}" y="21" font-size="17" font-weight="700" text-anchor="middle" fill="${e.colores[i % e.colores.length]}" font-family="Fredoka, Nunito, sans-serif" stroke="rgba(0,0,0,.18)" stroke-width=".6" paint-order="stroke">${l}</text>`).join(""));
 }
 
-const etiqueta = (n) => (n <= 0 ? `<span class="badge out">Agotado</span>` : n <= 3 ? `<span class="badge low">¡Quedan ${n}!</span>` : "");
+const etiqueta = (n, unidad = "") => (n <= 0 ? `<span class="badge out">Agotado</span>` : n <= 3 ? `<span class="badge low">¡Quedan ${n}${unidad}!</span>` : "");
 
-function tarjeta({ attr, id, on, disabled, ic, nombre, precio: p, stock, check }) {
-  return `<button type="button" class="card ${on ? "on" : ""}" data-${attr}="${id}" ${disabled ? "disabled" : ""} aria-pressed="${!!on}">
+function tarjeta({ attr, id, on, disabled, ic, nombre, precio: p, nota, stock, check, ancha }) {
+  return `<button type="button" class="card ${on ? "on" : ""} ${ancha ? "wide" : ""}" data-${attr}="${id}" ${disabled ? "disabled" : ""} aria-pressed="${!!on}">
     ${check ? `<span class="check" aria-hidden="true">✓</span>` : ""}
     <span class="card-ic">${ic}</span>
     <span class="card-name">${esc(nombre)}</span>
-    <span class="card-price">${p ? "+" + fmt(p) : "Incluido"}</span>
+    <span class="card-price">${nota ?? (p ? "+" + fmt(p) : "Incluido")}</span>
     ${stock ?? ""}
   </button>`;
 }
@@ -166,94 +157,87 @@ function pasoTalle() {
   return `<h3 class="q">¿Qué talle usa?</h3>
   <div class="grid grid-talles">${D.talles.map((x) => `<button type="button" class="chip ${cfg.talle === x.id ? "on" : ""}" data-talle="${x.id}" ${hayStockTalle(x.id) ? "" : "disabled"} aria-pressed="${cfg.talle === x.id}">
       <b>${x.nombre}</b><small>${x.cuello}</small></button>`).join("")}</div>
-  <p class="hint">${t.para} · ancho ${t.ancho}${t.extra ? ` · +${fmt(t.extra)}` : ""}. <a href="#medTitulo">¿Cómo medir?</a></p>`;
+  <p class="hint">${t.para}${t.extra ? ` · +${fmt(t.extra)}` : ""}. Se ajusta con nudo corredizo. <a href="#medTitulo">¿Cómo medir?</a></p>`;
 }
 
-function pasoCorrea() {
-  const mat = byId(D.materiales, tabMaterial);
-  const lista = D.correas.filter((c) => c.material === tabMaterial);
-  const sel = byId(D.correas, cfg.correa);
-  return `<h3 class="q">Material y color</h3>
-  <div class="tabs" role="tablist">${D.materiales.map((m) => `<button type="button" role="tab" class="tab ${tabMaterial === m.id ? "on" : ""}" aria-selected="${tabMaterial === m.id}" data-material="${m.id}">${m.nombre}</button>`).join("")}</div>
+function pasoCordon() {
+  const tipo = byId(D.tiposCordon, tabTipo);
+  const lista = D.cordones.filter((c) => c.tipo === tabTipo);
+  const sel = byId(D.cordones, cfg.cordon);
+  return `<h3 class="q">Cordón</h3>
+  <div class="tabs" role="tablist">${D.tiposCordon.map((m) => `<button type="button" role="tab" class="tab ${tabTipo === m.id ? "on" : ""}" aria-selected="${tabTipo === m.id}" data-tipo="${m.id}">${m.nombre}</button>`).join("")}</div>
   <div class="grid grid-sw">${lista.map((c) => {
-    const n = disponible("correa", c.id, cfg.talle);
-    const bg = c.color2 ? (c.material === "cordon"
-      ? `background: repeating-linear-gradient(60deg, ${c.color} 0 7px, ${c.color2} 7px 10px, ${c.color} 10px 14px)`
-      : `background: linear-gradient(135deg, ${c.color} 0 50%, ${c.color2} 50% 100%)`) : `background:${c.color}`;
-    return `<button type="button" class="swatch ${cfg.correa === c.id ? "on" : ""}" data-correa="${c.id}" ${n > 0 ? "" : "disabled"} aria-pressed="${cfg.correa === c.id}" aria-label="${esc(c.nombre)}${n > 0 ? "" : ", agotado"}">
-      <span class="sw" style="${bg}"></span><span class="sw-name">${esc(c.nombre)}</span>${etiqueta(n)}</button>`;
+    const n = disponible("cordon", c.id, cfg.talle);
+    const bg = c.tipo === "paracord"
+      ? `background: repeating-linear-gradient(55deg, ${c.color} 0 5px, color-mix(in srgb, ${c.color} 78%, #000) 5px 7px)`
+      : `background: repeating-linear-gradient(-35deg, ${c.color} 0 3px, color-mix(in srgb, ${c.color} 86%, #000) 3px 4px)`;
+    return `<button type="button" class="swatch ${cfg.cordon === c.id ? "on" : ""}" data-cordon="${c.id}" ${n > 0 ? "" : "disabled"} aria-pressed="${cfg.cordon === c.id}" aria-label="${esc(c.nombre)}${n > 0 ? "" : ", agotado"}">
+      <span class="sw ${c.tipo}" style="${bg}"></span><span class="sw-name">${esc(c.nombre)}</span>${etiqueta(n)}</button>`;
   }).join("")}</div>
-  <p class="hint">${mat.detalle}${sel.material === tabMaterial ? ` · ${fmt(sel.precio)}` : ` · No quedan en talle ${cfg.talle}`}</p>`;
-}
-
-function pasoCierre() {
-  const forma = formaDe();
-  const lista = D.hebillas.filter((h) => h.para === forma);
-  return `<h3 class="q">${forma === "cordon" ? "Traba del cordón" : "Hebilla"}</h3>
-  <div class="grid grid-cards">${lista.map((h) => {
-    const n = disponible("hebilla", h.id);
-    return tarjeta({ attr: "hebilla", id: h.id, on: cfg.hebilla === h.id, disabled: n <= 0, ic: icCierre(h), nombre: h.nombre, precio: h.precio, stock: etiqueta(n) });
-  }).join("")}</div>
-  <p class="hint">Girá el collar: el cierre va atrás, en la nuca.</p>`;
+  <p class="hint">${tipo.detalle}${sel.tipo === tabTipo ? ` · ${fmt(sel.precio)}` : ` · No quedan en talle ${cfg.talle}`}</p>`;
 }
 
 function estadoLetras() {
   const texto = soloLetras(cfg.letras);
-  if (!texto.trim()) return `<p class="hint">Opcional: el nombre de tu mascota en letras enhebradas.</p>`;
+  if (!texto.trim()) return `<p class="hint">Escribí el nombre de tu mascota: lo enhebramos en letras burbuja.</p>`;
   const faltan = letrasSinStock();
   const est = byId(D.letras.estilos, cfg.estiloLetras);
-  return `<div class="letter-row">${[...texto].map((c) => c === " " ? `<span class="lt sp"></span>` : `<span class="lt ${faltan.includes(c) ? "bad" : ""}">${c}</span>`).join("")}</div>
+  let k = 0;
+  return `<div class="letter-row">${[...texto].map((c) => c === " " ? `<span class="lt sp"></span>`
+      : `<span class="lt ${faltan.includes(c) ? "bad" : ""}" style="--c:${est.colores[k++ % est.colores.length]}">${c}</span>`).join("")}</div>
   <p class="hint ${faltan.length ? "warn" : ""}">${faltan.length
-      ? `No nos quedan <b>${faltan.join(", ")}</b> en ${est.nombre.toLowerCase()}. Probá otro estilo.`
+      ? `No nos quedan <b>${faltan.join(", ")}</b> en ${est.nombre.toLowerCase()}. Probá otro color.`
       : `${contarLetras(texto)} letras × ${fmt(est.precioLetra)}`}</p>`;
 }
 
 function pasoLetras() {
-  return `<h3 class="q">Letras enhebradas</h3>
+  return `<h3 class="q">Nombre en letras burbuja</h3>
   <label class="field">
-    <span>Texto (hasta ${D.letras.max} letras)</span>
-    <input type="text" id="inLetras" value="${esc(cfg.letras)}" maxlength="${D.letras.max}" placeholder="Ej: LOLA" autocapitalize="characters" spellcheck="false">
+    <span>Nombre (hasta ${D.letras.max} letras)</span>
+    <input type="text" id="inLetras" value="${esc(cfg.letras)}" maxlength="${D.letras.max}" placeholder="Ej: LOLA" autocapitalize="characters" autocomplete="off" spellcheck="false">
   </label>
   <div id="letrasEstado">${estadoLetras()}</div>
   <div class="grid grid-cards">${D.letras.estilos.map((e) => tarjeta({
-    attr: "estilo", id: e.id, on: cfg.estiloLetras === e.id, ic: icEstilo(e), nombre: e.nombre, precio: 0,
-    stock: `<span class="card-price">${fmt(e.precioLetra)} c/u</span>`,
-  }).replace(/<span class="card-price">Incluido<\/span>/, "")).join("")}</div>`;
+    attr: "estilo", id: e.id, on: cfg.estiloLetras === e.id, ic: icEstilo(e), nombre: e.nombre, nota: `${fmt(e.precioLetra)} c/u`,
+  })).join("")}</div>`;
+}
+
+function pasoCuentas() {
+  return `<h3 class="q">Cuentas de los costados</h3>
+  <div class="grid grid-paletas">${D.paletas.map((p) => {
+    const n = disponible("paleta", p.id);
+    return tarjeta({ attr: "paleta", id: p.id, on: cfg.paleta === p.id, disabled: n <= 0, ic: icPaleta(p), nombre: p.nombre, precio: p.precio, stock: etiqueta(n), ancha: true });
+  }).join("")}</div>
+  <p class="hint">Mostacillas pony, bolitas y perlas que van entre las letras y a los costados.</p>`;
+}
+
+function pasoDetalles() {
+  const n = cfg.detalles.length;
+  return `<h3 class="q">Cuentas especiales <small>${n}/${D.maxDetalles}</small></h3>
+  <div class="grid grid-cards">${D.detalles.map((d) => {
+    const on = cfg.detalles.includes(d.id);
+    const libre = disponible("detalle", d.id);
+    return tarjeta({ attr: "detalle", id: d.id, on, check: on, disabled: (!on && libre <= 0) || (!on && n >= D.maxDetalles), ic: icDetalle(d), nombre: d.nombre, nota: `+${fmt(d.precio)} el par`, stock: etiqueta(libre, " pares") });
+  }).join("")}</div>
+  <p class="hint">Van de a par, una de cada lado. Tocá para sumar o sacar.</p>`;
 }
 
 function pasoDijes() {
   const n = cfg.dijes.length;
-  return `<h3 class="q">Dijes <small>${n}/${D.maxDijes}</small></h3>
+  return `<h3 class="q">Dije colgante <small>${n}/${D.maxDijes}</small></h3>
   <div class="grid grid-cards">${D.dijes.map((d) => {
     const on = cfg.dijes.includes(d.id);
     const libre = disponible("dije", d.id);
-    const lleno = !on && n >= D.maxDijes;
-    return tarjeta({ attr: "dije", id: d.id, on, check: on, disabled: (!on && libre <= 0) || lleno, ic: icDije(d), nombre: d.nombre, precio: d.precio, stock: etiqueta(libre) });
+    return tarjeta({ attr: "dije", id: d.id, on, check: on, disabled: (!on && libre <= 0) || (!on && n >= D.maxDijes), ic: icDije(d), nombre: d.nombre, precio: d.precio, stock: etiqueta(libre) });
   }).join("")}</div>
-  <p class="hint">Tocá para sumar o sacar. Cuelgan de la argolla junto a la chapita.</p>`;
+  <p class="hint">Opcional. Esmaltados con borde de metal, cuelgan al medio.</p>`;
 }
 
-function pasoChapita() {
-  const con = byId(D.chapitas, cfg.chapita).forma !== "ninguna";
-  return `<h3 class="q">Chapita grabada</h3>
-  <div class="grid grid-cards">${D.chapitas.map((c) => {
-    const n = disponible("chapita", c.id);
-    return tarjeta({ attr: "chapita", id: c.id, on: cfg.chapita === c.id, disabled: n <= 0, ic: icChapita(c), nombre: c.nombre, precio: c.precio, stock: c.stock < 999 ? etiqueta(n) : "" });
-  }).join("")}</div>
-  <div class="engrave" ${con ? "" : "hidden"}>
-    <label class="field"><span>Nombre (frente)</span>
-      <input type="text" id="inNombre" value="${esc(cfg.nombre)}" maxlength="${D.grabado.maxNombre}" placeholder="Ej: Firulais"></label>
-    <label class="field"><span>Teléfono (dorso — girá el collar para verlo)</span>
-      <input type="tel" id="inTel" value="${esc(cfg.telefono)}" maxlength="${D.grabado.maxTelefono}" inputmode="tel" placeholder="Ej: 11 5555 5555"></label>
-  </div>`;
-}
-
-const RENDER = { talle: pasoTalle, correa: pasoCorrea, cierre: pasoCierre, letras: pasoLetras, dijes: pasoDijes, chapita: pasoChapita };
+const RENDER = { talle: pasoTalle, cordon: pasoCordon, letras: pasoLetras, cuentas: pasoCuentas, detalles: pasoDetalles, dijes: pasoDijes };
 
 function renderPasos() {
   $("#steps").innerHTML = PASOS.map((p, i) => `<button type="button" role="tab" class="step-pill ${i === paso ? "on" : ""}" aria-selected="${i === paso}" data-paso="${i}">
     <span class="n">${i + 1}</span>${p.titulo}</button>`).join("");
-  // centra el paso activo moviendo solo la fila de pasos (no la página)
   const fila = $("#steps"), on = $("#steps .on");
   if (on) fila.scrollTo({ left: on.offsetLeft - (fila.clientWidth - on.offsetWidth) / 2, behavior: "smooth" });
 }
@@ -269,9 +253,8 @@ function renderPanel(animar) {
 
 function renderPrecio() {
   $("#precioTotal").textContent = fmt(precio());
-  const c = byId(D.correas, cfg.correa);
-  const t = byId(D.talles, cfg.talle);
-  $("#stageMeta").textContent = `${byId(D.materiales, c.material).nombre} ${c.nombre} · Talle ${t.nombre}`;
+  const c = byId(D.cordones, cfg.cordon);
+  $("#stageMeta").textContent = `${byId(D.tiposCordon, c.tipo).nombre} ${c.nombre.toLowerCase()} · Talle ${cfg.talle}`;
 }
 
 function actualizar({ panel = true, animar = false } = {}) {
@@ -297,31 +280,29 @@ $("#steps").addEventListener("click", (e) => {
 });
 $("#btnSiguiente").addEventListener("click", () => irPaso(paso + 1));
 
+const alternar = (lista, id) => (lista.includes(id) ? lista.filter((x) => x !== id) : [...lista, id]);
+
 $("#panelBody").addEventListener("click", (e) => {
   const b = e.target.closest("button");
   if (!b || b.disabled) return;
   const d = b.dataset;
   if (d.ir) return irPaso(+d.ir);
   if (d.talle) cfg.talle = d.talle;
-  else if (d.material) {
-    tabMaterial = d.material;
-    const primera = D.correas.find((c) => c.material === d.material && disponible("correa", c.id, cfg.talle) > 0);
-    if (primera) cfg.correa = primera.id;
-  } else if (d.correa) cfg.correa = d.correa;
-  else if (d.hebilla) cfg.hebilla = d.hebilla;
+  else if (d.tipo) {
+    tabTipo = d.tipo;
+    const primera = D.cordones.find((c) => c.tipo === d.tipo && disponible("cordon", c.id, cfg.talle) > 0);
+    if (primera) cfg.cordon = primera.id;
+  } else if (d.cordon) cfg.cordon = d.cordon;
   else if (d.estilo) cfg.estiloLetras = d.estilo;
-  else if (d.dije) {
-    cfg.dijes = cfg.dijes.includes(d.dije) ? cfg.dijes.filter((x) => x !== d.dije) : [...cfg.dijes, d.dije];
-  } else if (d.chapita) {
-    cfg.chapita = d.chapita;
-    if (d.chapita !== "ninguna" && !cfg.nombre && cfg.letras.trim()) cfg.nombre = cfg.letras.trim().charAt(0) + cfg.letras.trim().slice(1).toLowerCase();
-  } else return;
+  else if (d.paleta) cfg.paleta = d.paleta;
+  else if (d.detalle) cfg.detalles = alternar(cfg.detalles, d.detalle);
+  else if (d.dije) cfg.dijes = alternar(cfg.dijes, d.dije);
+  else return;
   const scroll = $("#panelBody").scrollTop;
   actualizar();
   $("#panelBody").scrollTop = scroll;
 });
 
-let tTexto;
 function bindInputs() {
   const l = $("#inLetras");
   if (l) l.addEventListener("input", () => {
@@ -331,16 +312,6 @@ function bindInputs() {
     $("#letrasEstado").innerHTML = estadoLetras();
     actualizar({ panel: false });
   });
-  const n = $("#inNombre");
-  const t = $("#inTel");
-  const grabar = () => {
-    cfg.nombre = n.value.slice(0, D.grabado.maxNombre);
-    cfg.telefono = t.value.replace(/[^\d +()-]/g, "").slice(0, D.grabado.maxTelefono);
-    clearTimeout(tTexto);
-    tTexto = setTimeout(() => actualizar({ panel: false }), 160);
-  };
-  n && n.addEventListener("input", grabar);
-  t && t.addEventListener("input", grabar);
 }
 
 document.querySelectorAll("[data-zoom]").forEach((b) => b.addEventListener("click", () => visor && visor.zoom(+b.dataset.zoom)));
@@ -348,19 +319,13 @@ $("#btnSacudir").addEventListener("click", () => visor && visor.patear());
 
 /* ---------------- Carrito ---------------- */
 function descripcion(c) {
-  const t = byId(D.talles, c.talle);
-  const co = byId(D.correas, c.correa);
-  const partes = [`${byId(D.materiales, co.material).nombre} ${co.nombre}`, `Talle ${t.nombre}`, byId(D.hebillas, c.hebilla).nombre];
+  const co = byId(D.cordones, c.cordon);
+  const partes = [`${byId(D.tiposCordon, co.tipo).nombre} ${co.nombre.toLowerCase()} · Talle ${c.talle}`];
   const txt = soloLetras(c.letras).trim();
-  if (txt) partes.push(`Letras "${txt}" (${byId(D.letras.estilos, c.estiloLetras).nombre.toLowerCase()})`);
-  if (c.dijes && c.dijes.length) partes.push(`Dijes: ${c.dijes.map((id) => byId(D.dijes, id).nombre.toLowerCase()).join(", ")}`);
-  const ch = byId(D.chapitas, c.chapita);
-  if (ch.forma !== "ninguna") {
-    let s = ch.nombre;
-    if (c.nombre) s += ` grabado "${c.nombre}"`;
-    if (c.telefono) s += ` (tel. ${c.telefono})`;
-    partes.push(s);
-  }
+  if (txt) partes.push(`Nombre "${txt}" (letras ${byId(D.letras.estilos, c.estiloLetras).nombre.toLowerCase()})`);
+  partes.push(`Cuentas ${byId(D.paletas, c.paleta).nombre.toLowerCase()}`);
+  if (c.detalles && c.detalles.length) partes.push(`Detalles: ${c.detalles.map((id) => byId(D.detalles, id).nombre.toLowerCase()).join(", ")}`);
+  if (c.dijes && c.dijes.length) partes.push(`Dije: ${c.dijes.map((id) => byId(D.dijes, id).nombre.toLowerCase()).join(", ")}`);
   return partes;
 }
 
@@ -368,20 +333,19 @@ function puedeSumar(c) {
   const necesita = {};
   for (const ch of soloLetras(c.letras)) if (ch !== " ") necesita[ch] = (necesita[ch] || 0) + 1;
   const letrasOk = Object.entries(necesita).every(([ch, n]) => stockLetra(c.estiloLetras, ch) >= n);
-  return disponible("correa", c.correa, c.talle) > 0 && disponible("hebilla", c.hebilla) > 0 &&
-    disponible("chapita", c.chapita) > 0 && (c.dijes || []).every((d) => disponible("dije", d) > 0) && letrasOk;
+  return disponible("cordon", c.cordon, c.talle) > 0 && disponible("paleta", c.paleta) > 0 &&
+    (c.detalles || []).every((d) => disponible("detalle", d) > 0) && (c.dijes || []).every((d) => disponible("dije", d) > 0) && letrasOk;
 }
 
 $("#addToCart").addEventListener("click", () => {
-  const ch = byId(D.chapitas, cfg.chapita);
-  if (ch.forma !== "ninguna" && !cfg.nombre.trim()) {
-    toast("Escribí el nombre para grabar la chapita");
-    irPaso(PASOS.findIndex((p) => p.id === "chapita"));
-    setTimeout(() => $("#inNombre") && $("#inNombre").focus(), 350);
+  if (!soloLetras(cfg.letras).trim()) {
+    toast("Escribí el nombre de tu mascota");
+    irPaso(PASOS.findIndex((p) => p.id === "letras"));
+    setTimeout(() => $("#inLetras") && $("#inLetras").focus(), 350);
     return;
   }
   if (letrasSinStock().length) {
-    toast("Hay letras sin stock en ese estilo");
+    toast("Hay letras sin stock en ese color");
     irPaso(PASOS.findIndex((p) => p.id === "letras"));
     return;
   }
@@ -445,8 +409,8 @@ $("#cartItems").addEventListener("click", (e) => {
   if (d.quitar || it.cant <= 0) carrito = carrito.filter((x) => x !== it);
   if (d.editar) {
     carrito = carrito.filter((x) => x !== it);
-    cfg = Object.assign({}, it.cfg);
-    tabMaterial = byId(D.correas, cfg.correa).material;
+    cfg = Object.assign({}, BASE, it.cfg);
+    tabTipo = byId(D.cordones, cfg.cordon).tipo;
     cerrarCarrito();
     $("#armador").scrollIntoView({ behavior: "smooth" });
     irPaso(0);
@@ -495,7 +459,7 @@ $("#checkout").addEventListener("click", () => {
 });
 
 /* ---------------- Inspiración y talles ---------------- */
-const cfgSugerido = (s) => Object.assign({ letras: "", estiloLetras: D.letras.estilos[0].id, dijes: [], chapita: "ninguna", nombre: "", telefono: "" }, s.config);
+const cfgSugerido = (s) => Object.assign({}, BASE, s.config);
 
 function renderInspo(fotos = []) {
   $("#inspo").innerHTML = D.sugeridos.map((s, i) => `<button type="button" class="inspo-card" data-inspo="${i}">
@@ -508,8 +472,8 @@ $("#inspo").addEventListener("click", (e) => {
   const b = e.target.closest("[data-inspo]");
   if (!b) return;
   const s = D.sugeridos[+b.dataset.inspo];
-  cfg = Object.assign({}, cfg, cfgSugerido(s));
-  tabMaterial = byId(D.correas, cfg.correa).material;
+  cfg = cfgSugerido(s);
+  tabTipo = byId(D.cordones, cfg.cordon).tipo;
   const antes = JSON.stringify(cfg);
   normalizar();
   $("#armador").scrollIntoView({ behavior: "smooth" });
@@ -519,7 +483,7 @@ $("#inspo").addEventListener("click", (e) => {
   toast(antes === JSON.stringify(cfg) ? `Cargamos "${s.titulo}"` : `Cargamos "${s.titulo}" (cambiamos piezas sin stock)`);
 });
 
-$("#tablaTalles tbody").innerHTML = D.talles.map((t) => `<tr><td><b>${t.nombre}</b></td><td>${t.cuello}</td><td>${t.ancho}</td><td>${t.para}</td></tr>`).join("");
+$("#tablaTalles tbody").innerHTML = D.talles.map((t) => `<tr><td><b>${t.nombre}</b></td><td>${t.cuello}</td><td>${t.para}</td></tr>`).join("");
 
 /* ---------------- Utilidades ---------------- */
 let tId;
@@ -546,7 +510,7 @@ renderCarrito();
     return;
   }
   try {
-    visor = await crearVisor(stage, D, { fuente: "assets/fonts/nunito-black.typeface.json" });
+    visor = await crearVisor(stage, D, { fuente: FUENTE });
     visor.set(cfg);
     visor.enfocar(PASOS[paso].vista);
     stage.classList.add("listo");

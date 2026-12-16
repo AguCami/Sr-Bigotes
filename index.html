@@ -3,22 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#f7f0e6">
-  <meta name="description" content="Sr. Bigotes — Collares personalizados para perros y gatos. Diseñá el tuyo en 3D con letras, dijes y chapita grabada.">
+  <meta name="theme-color" content="#ffec9d">
+  <meta name="description" content="Sr. Bigotes — Collares personalizados para perros y gatos. Collares de cuentas con el nombre de tu mascota en letras burbuja. Diseñá el tuyo en 3D.">
   <title>Sr. Bigotes · Collares personalizados en 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600;700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
   <link rel="modulepreload" href="js/visor3d.bundle.js">
-  <link rel="preload" href="assets/fonts/nunito-black.typeface.json" as="fetch" crossorigin>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='%232b2118' d='M2 14C6 6 14 6 20 12C26 6 34 6 38 14C34 12 30 16 26 16C23 16 21 14 20 13C19 14 17 16 14 16C10 16 6 12 2 14Z'/></svg>">
+  <link rel="preload" href="assets/fonts/fredoka-bold.typeface.json" as="fetch" crossorigin>
+  <link rel="icon" href="assets/img/icono.png">
+  <link rel="apple-touch-icon" href="assets/img/icono.png">
 </head>
 <body>
   <header class="topbar">
     <a href="#inicio" class="logo" aria-label="Sr. Bigotes, inicio">
-      <svg viewBox="0 0 40 20" aria-hidden="true"><path d="M2 14C6 6 14 6 20 12C26 6 34 6 38 14C34 12 30 16 26 16C23 16 21 14 20 13C19 14 17 16 14 16C10 16 6 12 2 14Z"/></svg>
-      <span>Sr. Bigotes</span>
+      <img src="assets/img/logo.png" alt="Sr. Bigotes" width="61" height="44">
     </a>
     <button class="cart-btn" id="cartOpen" aria-label="Abrir carrito">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h2l2.4 11.2a2 2 0 0 0 2 1.6h7.7a2 2 0 0 0 2-1.5L21 8H6.2"/><circle cx="10" cy="20" r="1.4"/><circle cx="17" cy="20" r="1.4"/></svg>
@@ -28,9 +28,10 @@
 
   <main>
     <section class="hero" id="inicio">
+      <img class="hero-logo" src="assets/img/logo.png" alt="" width="371" height="268">
       <p class="eyebrow">Hecho a mano · Diseñado por vos</p>
-      <h1>Un collar con <em>bigote</em> propio</h1>
-      <p class="lead">Elegí cordón, letras, dijes y chapita grabada. Lo ves en 3D, girando, con lo que tenemos en stock hoy.</p>
+      <h1>Su nombre, en <em>letras burbuja</em></h1>
+      <p class="lead">Elegí el cordón, el color de las letras, las cuentas y los detalles. Lo ves en 3D, girando, con lo que tenemos en stock hoy.</p>
       <div class="hero-cta">
         <a href="#armador" class="btn btn-primary btn-lg">Diseñar mi collar</a>
         <ul class="perks">
@@ -86,17 +87,17 @@
       <ol class="how-list">
         <li><strong>Diseñalo</strong><span>Combiná piezas que tenemos en stock real y miralo en 3D.</span></li>
         <li><strong>Pedilo</strong><span>Lo mandás por WhatsApp con un toque y coordinamos el pago.</span></li>
-        <li><strong>Lo hacemos</strong><span>Trenzamos, grabamos y armamos a mano en 3 a 5 días hábiles.</span></li>
+        <li><strong>Lo hacemos</strong><span>Lo enhebramos a mano, cuenta por cuenta, en 3 a 5 días hábiles.</span></li>
         <li><strong>A lucirlo</strong><span>Retiro o envío a todo el país.</span></li>
       </ol>
     </section>
 
     <section class="size-guide" aria-labelledby="medTitulo">
       <h2 id="medTitulo" class="section-title">¿Cómo medir?</h2>
-      <p>Medí el cuello de tu mascota con un centímetro de costura donde va el collar y sumá <strong>2 dedos</strong> de holgura. Si queda entre dos talles, elegí el más grande.</p>
+      <p>Medí el cuello de tu mascota con un centímetro de costura donde va el collar. Todos se ajustan con <strong>nudo corredizo</strong>, así que si queda entre dos talles, elegí el más grande.</p>
       <div class="table-scroll">
         <table id="tablaTalles">
-          <thead><tr><th>Talle</th><th>Cuello</th><th>Ancho</th><th>Ideal para</th></tr></thead>
+          <thead><tr><th>Talle</th><th>Cuello</th><th>Ideal para</th></tr></thead>
           <tbody></tbody>
         </table>
       </div>
@@ -104,11 +105,8 @@
   </main>
 
   <footer class="footer">
-    <p class="logo small">
-      <svg viewBox="0 0 40 20" aria-hidden="true"><path d="M2 14C6 6 14 6 20 12C26 6 34 6 38 14C34 12 30 16 26 16C23 16 21 14 20 13C19 14 17 16 14 16C10 16 6 12 2 14Z"/></svg>
-      Sr. Bigotes
-    </p>
-    <p>Collares personalizados para perros y gatos.</p>
+    <p class="logo small"><img src="assets/img/logo.png" alt="Sr. Bigotes" width="97" height="70" loading="lazy"></p>
+    <p>Collares de cuentas personalizados para perros y gatos.</p>
     <p><a id="igLink" href="#" target="_blank" rel="noopener">Instagram</a> · <a id="waLink" href="#" target="_blank" rel="noopener">WhatsApp</a></p>
   </footer>
 

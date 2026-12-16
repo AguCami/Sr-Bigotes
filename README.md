@@ -1,24 +1,26 @@
-# Sr. Bigotes · Collares personalizados en 3D
+# Sr. Bigotes · Collares de cuentas personalizados en 3D
 
-Tienda web mobile first donde cada cliente diseña su collar y lo ve **en 3D, girando y con física**, armado con lo que hay en stock.
+Tienda web mobile first donde cada cliente arma su collar de cuentas con el nombre de su mascota y lo ve **en 3D, girando y con física**, con lo que hay en stock.
 
 ## Qué tiene
 
-- **Visor 3D (Three.js)**: el cordón trenzado, las correas (nylon con estampado, cuero cosido, biothane), las hebillas, las letras, los dijes y las chapitas son modelos 3D que se generan a partir de `js/stock.js`. Si agregás un color nuevo, el 3D sale de ese color solo.
-- **Animaciones**: los dijes y la chapita cuelgan con física de péndulo (se balancean al girar), las letras caen una por una mientras escribís, la cámara se acerca a la parte que estás eligiendo y el collar gira cuando lo agregás al carrito.
-- **Armador por pasos**: talle → material → cierre → letras → dijes → chapita con nombre (frente) y teléfono (dorso).
-- **Stock real**: por correa y talle, por hebilla, por dije, por chapita y **por letra** (si no queda la Ñ en un estilo, avisa). Lo que ya está en el carrito se descuenta.
+- **Visor 3D (Three.js)**: cordón de paracord trenzado o hilo encerado con nudos corredizos, letras burbuja (Fredoka), mostacillas pony, bolitas, perlas nacaradas, cuentas especiales (corazones, margaritas, caritas, estrellas, pelotitas, moñitos) y dijes esmaltados con borde de metal. Todo se genera a partir de `js/stock.js`: si agregás un color, el 3D sale de ese color solo.
+- **Animaciones**: las cuentas caen y se enhebran en cascada, las letras aparecen mientras escribís, el dije cuelga con física de péndulo, la cámara se acerca a la parte que estás eligiendo y el collar festeja al agregarlo al carrito.
+- **Armador por pasos**: talle → cordón → nombre (color de letras) → cuentas → detalles (de a par) → dije.
+- **Stock real**: por cordón y talle, por letra y color, por combinación de cuentas, por par de detalles y por dije. Lo que ya está en el carrito se descuenta.
 - **Carrito** con foto 3D de cada collar y **pedido por WhatsApp**.
 
 ## Cómo actualizar stock y precios
 
 Todo está en **`js/stock.js`** (no hace falta compilar nada):
 
-- `tienda.whatsapp`: número que recibe los pedidos.
-- `correas`: color(es), precio y stock por talle.
-- `hebillas`, `dijes`, `chapitas`: precio y stock.
-- `letras.estilos`: precio por letra y stock por letra (`_resto` = las letras no nombradas).
-- `dijes[].modelo` (opcional): ruta a un `.glb` si algún día escanean o modelan un dije real; reemplaza al generado.
+- `tienda.whatsapp` / `tienda.instagram`.
+- `cordones`: tipo (paracord / encerado), color, precio y stock por talle.
+- `letras.estilos`: colores (se alternan letra por letra), precio por letra y stock por letra (`_resto` = las no nombradas).
+- `paletas`: combinaciones de cuentas de los costados (tipos: pony, redonda, perla; `nacar: true` = tornasolado).
+- `detalles`: cuentas especiales, precio y stock por par.
+- `dijes`: forma (huella, corazon, hueso, estrella), color, borde (dorado / plateado), precio y stock.
+- `sugeridos`: los collares de la sección Inspiración.
 
 ## Desarrollo
 
@@ -30,4 +32,4 @@ npm run build
 npm run serve
 ```
 
-`npm run fuente` regenera la tipografía 3D (Nunito Black, licencia OFL) en `assets/fonts/`.
+`npm run fuente` regenera la tipografía 3D (Fredoka Bold, licencia OFL) en `assets/fonts/`.
