@@ -1,0 +1,19 @@
+{
+  "name": "sr-bigotes",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Tienda de collares personalizados con armador 3D",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild src/visor3d.js --bundle --format=esm --minify --target=es2020 --outfile=js/visor3d.bundle.js",
+    "dev": "esbuild src/visor3d.js --bundle --format=esm --sourcemap --outfile=js/visor3d.bundle.js --watch",
+    "fuente": "node tools/fuente.mjs node_modules/@fontsource/nunito/files/nunito-latin-900-normal.woff assets/fonts/nunito-black.typeface.json",
+    "serve": "python3 -m http.server 8000"
+  },
+  "devDependencies": {
+    "@fontsource/nunito": "^5.0.0",
+    "esbuild": "^0.24.0",
+    "opentype.js": "^1.3.4",
+    "three": "^0.187.0"
+  }
+}

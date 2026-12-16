@@ -3,13 +3,15 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#fbf6ef">
-  <meta name="description" content="Sr. Bigotes — Collares personalizados para perros y gatos. Armá el tuyo y miralo en vivo.">
-  <title>Sr. Bigotes · Collares personalizados</title>
+  <meta name="theme-color" content="#f7f0e6">
+  <meta name="description" content="Sr. Bigotes — Collares personalizados para perros y gatos. Diseñá el tuyo en 3D con letras, dijes y chapita grabada.">
+  <title>Sr. Bigotes · Collares personalizados en 3D</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,600;9..144,800&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,800;1,9..144,700&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="modulepreload" href="js/visor3d.bundle.js">
+  <link rel="preload" href="assets/fonts/nunito-black.typeface.json" as="fetch" crossorigin>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 20'><path fill='%232b2118' d='M2 14C6 6 14 6 20 12C26 6 34 6 38 14C34 12 30 16 26 16C23 16 21 14 20 13C19 14 17 16 14 16C10 16 6 12 2 14Z'/></svg>">
 </head>
 <body>
@@ -26,99 +28,65 @@
 
   <main>
     <section class="hero" id="inicio">
-      <div class="hero-copy">
-        <p class="eyebrow">Hecho a mano · Personalizado</p>
-        <h1>Collares con <em>bigote</em> propio</h1>
-        <p class="lead">Elegí color, hebilla, chapita y grabado. Lo ves armado al instante, con lo que tenemos en stock hoy.</p>
-        <a href="#armador" class="btn btn-primary">Armar mi collar</a>
+      <p class="eyebrow">Hecho a mano · Diseñado por vos</p>
+      <h1>Un collar con <em>bigote</em> propio</h1>
+      <p class="lead">Elegí cordón, letras, dijes y chapita grabada. Lo ves en 3D, girando, con lo que tenemos en stock hoy.</p>
+      <div class="hero-cta">
+        <a href="#armador" class="btn btn-primary btn-lg">Diseñar mi collar</a>
+        <ul class="perks">
+          <li><span>3D</span> en vivo</li>
+          <li><span>✓</span> stock real</li>
+          <li><span>✂</span> a mano</li>
+        </ul>
       </div>
-      <div class="hero-art" id="heroArt" aria-hidden="true"></div>
     </section>
 
-    <section class="builder" id="armador" aria-labelledby="armadorTitulo">
-      <h2 id="armadorTitulo" class="section-title">Armá tu collar</h2>
-
-      <div class="builder-grid">
-        <div class="preview-wrap">
-          <div class="preview-card">
-            <div id="preview" class="preview" role="img" aria-label="Vista previa del collar"></div>
-            <p class="preview-meta" id="previewMeta"></p>
-          </div>
+    <section class="config" id="armador" aria-label="Armador de collares">
+      <div class="stage" id="stage">
+        <div class="stage-loading" id="stageLoading">
+          <div class="loader" aria-hidden="true"></div>
+          <span>Preparando el taller 3D…</span>
         </div>
+        <div class="stage-hint" id="hint" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M8 13V5.5a1.5 1.5 0 0 1 3 0V12m0-1.5a1.5 1.5 0 0 1 3 0V12m0-1a1.5 1.5 0 0 1 3 0v1.5m0-.5a1.5 1.5 0 0 1 3 0V16a6 6 0 0 1-6 6h-2a6 6 0 0 1-5-2.7l-2.6-4a1.5 1.5 0 0 1 2.4-1.8L8 15"/></svg>
+          Deslizá para girar
+        </div>
+        <div class="stage-tools">
+          <button type="button" class="tool" data-zoom="0.82" aria-label="Acercar">+</button>
+          <button type="button" class="tool" data-zoom="1.22" aria-label="Alejar">−</button>
+          <button type="button" class="tool" id="btnSacudir" aria-label="Sacudir el collar" title="Sacudir">
+            <svg viewBox="0 0 24 24"><path d="M12 3v3M5.6 5.6l2.1 2.1M3 12h3m12 0h3m-3.6-6.4-2.1 2.1M8 21l4-9 4 9"/></svg>
+          </button>
+        </div>
+        <p class="stage-meta" id="stageMeta"></p>
+      </div>
 
-        <form class="options" id="options" autocomplete="off" onsubmit="return false">
-          <fieldset class="step">
-            <legend><span class="step-n">1</span> Talle</legend>
-            <div class="chips" id="optTalle"></div>
-            <p class="hint" id="talleHint"></p>
-          </fieldset>
-
-          <fieldset class="step">
-            <legend><span class="step-n">2</span> Material y color</legend>
-            <div class="tabs" id="optMaterial" role="tablist"></div>
-            <div class="swatches" id="optCorrea"></div>
-            <p class="hint" id="correaHint"></p>
-          </fieldset>
-
-          <fieldset class="step">
-            <legend><span class="step-n">3</span> Hebilla</legend>
-            <div class="cards" id="optHebilla"></div>
-          </fieldset>
-
-          <fieldset class="step">
-            <legend><span class="step-n">4</span> Chapita identificatoria</legend>
-            <div class="cards" id="optChapita"></div>
-            <div class="engrave" id="grabado">
-              <label class="field">
-                <span>Nombre a grabar</span>
-                <input type="text" id="inNombre" placeholder="Ej: Firulais">
-              </label>
-              <label class="field">
-                <span>Teléfono (dorso)</span>
-                <input type="tel" id="inTel" inputmode="tel" placeholder="Ej: 11 5555 5555">
-              </label>
-            </div>
-          </fieldset>
-
-          <fieldset class="step">
-            <legend><span class="step-n">5</span> Dije</legend>
-            <div class="cards" id="optDije"></div>
-          </fieldset>
-
-          <fieldset class="step">
-            <legend><span class="step-n">6</span> Bordado en la correa <small id="bordadoPrecio"></small></legend>
-            <label class="switch">
-              <input type="checkbox" id="inBordado">
-              <span class="switch-ui" aria-hidden="true"></span>
-              <span>Quiero un texto bordado</span>
-            </label>
-            <div class="engrave" id="bordadoCampos" hidden>
-              <label class="field">
-                <span>Texto bordado</span>
-                <input type="text" id="inBordadoTexto" placeholder="Ej: MAX">
-              </label>
-              <div class="field">
-                <span>Color del hilo</span>
-                <div class="dots" id="optBordadoColor"></div>
-              </div>
-            </div>
-          </fieldset>
-        </form>
+      <div class="panel">
+        <nav class="steps" id="steps" role="tablist" aria-label="Pasos"></nav>
+        <div class="panel-body" id="panelBody"></div>
+        <div class="panel-foot">
+          <div class="price">
+            <small>Tu collar</small>
+            <strong id="precioTotal">$0</strong>
+          </div>
+          <button type="button" class="btn btn-soft" id="btnSiguiente">Siguiente</button>
+          <button type="button" class="btn btn-primary" id="addToCart">Agregar</button>
+        </div>
       </div>
     </section>
 
     <section class="inspo" aria-labelledby="inspoTitulo">
       <h2 id="inspoTitulo" class="section-title">Inspiración</h2>
-      <p class="section-sub">Tocá uno para cargarlo en el armador y modificarlo a gusto.</p>
+      <p class="section-sub">Tocá uno para cargarlo en el armador y cambiarlo a gusto.</p>
       <div class="inspo-list" id="inspo"></div>
     </section>
 
     <section class="how" aria-labelledby="howTitulo">
       <h2 id="howTitulo" class="section-title">¿Cómo funciona?</h2>
       <ol class="how-list">
-        <li><strong>Armalo</strong><span>Combiná piezas que tenemos en stock real.</span></li>
+        <li><strong>Diseñalo</strong><span>Combiná piezas que tenemos en stock real y miralo en 3D.</span></li>
         <li><strong>Pedilo</strong><span>Lo mandás por WhatsApp con un toque y coordinamos el pago.</span></li>
-        <li><strong>Lo hacemos</strong><span>Grabamos y cosemos a mano en 3 a 5 días hábiles.</span></li>
+        <li><strong>Lo hacemos</strong><span>Trenzamos, grabamos y armamos a mano en 3 a 5 días hábiles.</span></li>
         <li><strong>A lucirlo</strong><span>Retiro o envío a todo el país.</span></li>
       </ol>
     </section>
@@ -143,15 +111,6 @@
     <p>Collares personalizados para perros y gatos.</p>
     <p><a id="igLink" href="#" target="_blank" rel="noopener">Instagram</a> · <a id="waLink" href="#" target="_blank" rel="noopener">WhatsApp</a></p>
   </footer>
-
-  <!-- Barra fija de compra (mobile) -->
-  <div class="buybar" id="buybar">
-    <div class="buybar-price">
-      <small>Tu collar</small>
-      <strong id="precioTotal">$0</strong>
-    </div>
-    <button class="btn btn-primary" id="addToCart" type="button">Agregar al carrito</button>
-  </div>
 
   <!-- Carrito -->
   <div class="drawer-backdrop" id="cartBackdrop" hidden></div>
@@ -185,7 +144,6 @@
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
   <script src="js/stock.js"></script>
-  <script src="js/preview.js"></script>
-  <script src="js/app.js"></script>
+  <script type="module" src="js/app.js"></script>
 </body>
 </html>
