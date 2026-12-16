@@ -455,7 +455,13 @@ $("#checkout").addEventListener("click", () => {
     msg += descripcion(it.cfg).map((p) => `• ${p}`).join("\n") + "\n\n";
   });
   msg += `*Total: ${fmt(total)}*\nEntrega: ${entrega}`;
-  window.open(`https://wa.me/${D.tienda.whatsapp}?text=${encodeURIComponent(msg)}`, "_blank", "noopener");
+  const a = document.createElement("a");
+  a.href = `https://wa.me/${D.tienda.whatsapp}?text=${encodeURIComponent(msg)}`;
+  a.target = "_blank";
+  a.rel = "noopener";
+  document.body.append(a);
+  a.click();
+  a.remove();
 });
 
 /* ---------------- Inspiración y talles ---------------- */
