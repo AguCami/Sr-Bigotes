@@ -89,12 +89,31 @@ const matNacar = (hex) => cache("nac-" + hex, () => new THREE.MeshPhysicalMateri
 const matPerla = (hex) => cache("per-" + hex, () => new THREE.MeshPhysicalMaterial({
   color: hex, roughness: 0.16, metalness: 0.05, clearcoat: 1, clearcoatRoughness: 0.05, iridescence: 0.55, iridescenceIOR: 1.4,
 }));
-const matEsmalte = (hex) => cache("esm-" + hex, () => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.12, clearcoat: 1, clearcoatRoughness: 0.04 }));
+const matEsmalte = (hex) => cache("esm-" + hex, () => new THREE.MeshPhysicalMaterial({ color: col(hex).multiplyScalar(0.82), roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.08, envMapIntensity: 0.55 }));
 const matMate = (hex) => cache("mat-" + hex, () => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.5 }));
 const matCordon = (hex) => cache("cor-" + hex, () => new THREE.MeshPhysicalMaterial({
-  color: hex, roughness: 0.8, sheen: 0.6, sheenRoughness: 0.5, sheenColor: col(hex).lerp(col("#ffffff"), 0.35),
+  color: hex, roughness: 0.72, sheen: 0.3, sheenRoughness: 0.6, sheenColor: col(hex).lerp(col("#ffffff"), 0.12),
 }));
 const matCuenta = (c) => (c.tipo === "perla" ? matPerla(c.color) : c.nacar ? matNacar(c.color) : matAcrilico(c.color));
+
+// sombra difusa con forma de aro, dibujada en un canvas
+let _matSombra = null;
+function matSombra() {
+  if (_matSombra) return _matSombra;
+  const n = 256, cv = document.createElement("canvas");
+  cv.width = cv.height = n;
+  const g = cv.getContext("2d");
+  g.filter = "blur(14px)";
+  g.strokeStyle = "rgba(74,47,77,1)";
+  g.lineWidth = 26;
+  g.beginPath(); g.ellipse(n / 2, n / 2, n * 0.33, n * 0.33, 0, 0, TAU); g.stroke();
+  g.fillStyle = "rgba(74,47,77,.18)";
+  g.beginPath(); g.ellipse(n / 2, n / 2, n * 0.3, n * 0.3, 0, 0, TAU); g.fill();
+  const tex = new THREE.CanvasTexture(cv);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  _matSombra = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.2, depthWrite: false });
+  return _matSombra;
+}
 
 /* ------------------------------------------------------------------ */
 /* Geometría: barrido de un perfil a lo largo del aro del collar        */
@@ -284,7 +303,8 @@ function geoPony() {
   });
 }
 
-const ANCHO_CUENTA = { pony: 0.07, redonda: 0.092, perla: 0.078, corazon: 0.13, flor: 0.125, carita: 0.1, estrella: 0.125, pelota: 0.096, mono: 0.15 };
+const ESC_CUENTA = 1.3;
+const ANCHO_CUENTA = Object.fromEntries(Object.entries({ pony: 0.07, redonda: 0.092, perla: 0.078, corazon: 0.13, flor: 0.125, carita: 0.1, estrella: 0.125, pelota: 0.096, mono: 0.15 }).map(([k, v]) => [k, v * ESC_CUENTA]));
 
 function crearCuenta(c) {
   const g = new THREE.Group();
@@ -358,7 +378,8 @@ function crearCuenta(c) {
     default:
       g.add(new THREE.Mesh(geo("redonda", () => new THREE.SphereGeometry(0.048, 32, 20)), m));
   }
-  return g;
+  g.scale.setScalar(ESC_CUENTA);
+  return new THREE.Group().add(g);
 }
 
 /* ------------------------------------------------------------------ */
@@ -375,7 +396,10 @@ class Collar {
     this.colgantes = new Map();
     this.fila = new THREE.Group();
     this.colgGrupo = new THREE.Group();
-    this.group.add(this.fila, this.colgGrupo);
+    this.sombra = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), matSombra());
+    this.sombra.rotation.x = -Math.PI / 2;
+    this.sombra.renderOrder = -1;
+    this.group.add(this.fila, this.colgGrupo, this.sombra);
     this.cfg = null;
   }
 
@@ -395,6 +419,8 @@ class Collar {
     const prev = this.cfg;
     this.cfg = JSON.parse(JSON.stringify(cfg));
     this.m = this.medidas(cfg);
+    this.sombra.scale.setScalar(this.m.R / 0.33);
+    this.sombra.position.y = -0.5;
     const forma = !prev || prev.talle !== cfg.talle || this.medidas(prev).tipo.id !== this.m.tipo.id;
     if (forma || prev.cordon !== cfg.cordon) {
       this.construirCordon();
@@ -718,7 +744,7 @@ export async function crearVisor(contenedor, D, { fuente }) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.domElement.className = "visor-canvas";
   contenedor.appendChild(renderer.domElement);
@@ -746,11 +772,6 @@ export async function crearVisor(contenedor, D, { fuente }) {
   scene.add(rim);
   scene.add(new THREE.HemisphereLight("#fff8f0", "#d9c3a8", 0.35));
 
-  const piso = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), new THREE.ShadowMaterial({ opacity: 0.1 }));
-  piso.rotation.x = -Math.PI / 2;
-  piso.position.y = -0.6;
-  piso.receiveShadow = true;
-  scene.add(piso);
 
   const fontData = await (await fetch(fuente)).json();
   const ctx = { D, fuente: new FontLoader().parse(fontData), gltf: new GLTFLoader() };

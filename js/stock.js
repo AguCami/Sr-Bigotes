@@ -41,9 +41,9 @@ window.SR_BIGOTES = {
   ],
 
   cordones: [
-    { id: "pc-rosa", nombre: "Rosa chicle", tipo: "paracord", color: "#f6a3c4", precio: 6000, stock: { XS: 6, S: 8, M: 6, L: 4, XL: 2 } },
-    { id: "pc-lila", nombre: "Lila", tipo: "paracord", color: "#b9a1e6", precio: 6000, stock: { XS: 5, S: 6, M: 5, L: 3, XL: 1 } },
-    { id: "pc-celeste", nombre: "Celeste", tipo: "paracord", color: "#8fcdf0", precio: 6000, stock: { XS: 3, S: 4, M: 4, L: 2, XL: 0 } },
+    { id: "pc-rosa", nombre: "Rosa chicle", tipo: "paracord", color: "#f58ab6", precio: 6000, stock: { XS: 6, S: 8, M: 6, L: 4, XL: 2 } },
+    { id: "pc-lila", nombre: "Lila", tipo: "paracord", color: "#a88be0", precio: 6000, stock: { XS: 5, S: 6, M: 5, L: 3, XL: 1 } },
+    { id: "pc-celeste", nombre: "Celeste", tipo: "paracord", color: "#6fbfec", precio: 6000, stock: { XS: 3, S: 4, M: 4, L: 2, XL: 0 } },
     { id: "pc-naranja", nombre: "Naranja", tipo: "paracord", color: "#ff8a3d", precio: 6000, stock: { XS: 2, S: 3, M: 2, L: 2, XL: 1 } },
     { id: "pc-negro", nombre: "Negro", tipo: "paracord", color: "#2a2a2e", precio: 6000, stock: { XS: 4, S: 5, M: 6, L: 5, XL: 3 } },
     { id: "pc-blanco", nombre: "Blanco", tipo: "paracord", color: "#f3efe8", precio: 6000, stock: { XS: 2, S: 2, M: 1, L: 0, XL: 0 } },

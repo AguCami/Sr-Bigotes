@@ -12,12 +12,11 @@ const LS_CFG = "srb-armado-v3";
 const FUENTE = "assets/fonts/fredoka-bold.typeface.json";
 
 const PASOS = [
-  { id: "talle", titulo: "Talle", vista: "talle" },
-  { id: "cordon", titulo: "Cordón", vista: "cordon" },
   { id: "letras", titulo: "Nombre", vista: "letras" },
+  { id: "cordon", titulo: "Cordón", vista: "cordon" },
   { id: "cuentas", titulo: "Cuentas", vista: "cuentas" },
-  { id: "detalles", titulo: "Detalles", vista: "detalles" },
   { id: "dijes", titulo: "Dije", vista: "dijes" },
+  { id: "talle", titulo: "Talle", vista: "talle" },
 ];
 
 const BASE = { talle: "S", cordon: D.cordones[0].id, letras: "", estiloLetras: D.letras.estilos[0].id, paleta: D.paletas[0].id, detalles: [], dijes: [] };
@@ -152,12 +151,31 @@ function tarjeta({ attr, id, on, disabled, ic, nombre, precio: p, nota, stock, c
 }
 
 /* ---------------- Pasos ---------------- */
+function resumen(c = cfg) {
+  const co = byId(D.cordones, c.cordon);
+  const est = byId(D.letras.estilos, c.estiloLetras);
+  const pa = byId(D.paletas, c.paleta);
+  const t = byId(D.talles, c.talle);
+  const n = contarLetras(c.letras);
+  const filas = [
+    [`${byId(D.tiposCordon, co.tipo).nombre} ${co.nombre.toLowerCase()}`, co.precio],
+    n ? [`"${soloLetras(c.letras).trim()}" en letras ${est.nombre.toLowerCase()}`, n * est.precioLetra] : null,
+    [`Cuentas ${pa.nombre.toLowerCase()}`, pa.precio],
+    ...(c.detalles || []).map((id) => { const d = byId(D.detalles, id); return [`${d.nombre} (par)`, d.precio]; }),
+    ...(c.dijes || []).map((id) => { const d = byId(D.dijes, id); return [`Dije ${d.nombre.toLowerCase()}`, d.precio]; }),
+    t.extra ? [`Talle ${t.nombre}`, t.extra] : null,
+  ].filter(Boolean);
+  return `<div class="resumen"><h4>Tu collar</h4><ul>${filas.map(([a, b]) => `<li><span>${esc(a)}</span><b>${fmt(b)}</b></li>`).join("")}</ul>
+    <p class="resumen-total"><span>Total</span><b>${fmt(precio(c))}</b></p></div>`;
+}
+
 function pasoTalle() {
   const t = byId(D.talles, cfg.talle);
   return `<h3 class="q">¿Qué talle usa?</h3>
   <div class="grid grid-talles">${D.talles.map((x) => `<button type="button" class="chip ${cfg.talle === x.id ? "on" : ""}" data-talle="${x.id}" ${hayStockTalle(x.id) ? "" : "disabled"} aria-pressed="${cfg.talle === x.id}">
       <b>${x.nombre}</b><small>${x.cuello}</small></button>`).join("")}</div>
-  <p class="hint">${t.para}${t.extra ? ` · +${fmt(t.extra)}` : ""}. Se ajusta con nudo corredizo. <a href="#medTitulo">¿Cómo medir?</a></p>`;
+  <p class="hint">${t.para}${t.extra ? ` · +${fmt(t.extra)}` : ""}. Se ajusta con nudo corredizo. <a href="#medTitulo">¿Cómo medir?</a></p>
+  ${resumen()}`;
 }
 
 function pasoCordon() {
@@ -191,29 +209,31 @@ function estadoLetras() {
 }
 
 function pasoLetras() {
-  return `<h3 class="q">Nombre en letras burbuja</h3>
+  return `<h3 class="q">¿Cómo se llama?</h3>
   <label class="field">
-    <span>Nombre (hasta ${D.letras.max} letras)</span>
+    <span>Nombre de tu mascota (hasta ${D.letras.max} letras)</span>
     <input type="text" id="inLetras" value="${esc(cfg.letras)}" maxlength="${D.letras.max}" placeholder="Ej: LOLA" autocapitalize="characters" autocomplete="off" spellcheck="false">
   </label>
   <div id="letrasEstado">${estadoLetras()}</div>
+  <h3 class="q sub">Color de las letras</h3>
   <div class="grid grid-cards">${D.letras.estilos.map((e) => tarjeta({
     attr: "estilo", id: e.id, on: cfg.estiloLetras === e.id, ic: icEstilo(e), nombre: e.nombre, nota: `${fmt(e.precioLetra)} c/u`,
   })).join("")}</div>`;
 }
 
 function pasoCuentas() {
-  return `<h3 class="q">Cuentas de los costados</h3>
+  return `<h3 class="q">Elegí las cuentas</h3>
   <div class="grid grid-paletas">${D.paletas.map((p) => {
     const n = disponible("paleta", p.id);
     return tarjeta({ attr: "paleta", id: p.id, on: cfg.paleta === p.id, disabled: n <= 0, ic: icPaleta(p), nombre: p.nombre, precio: p.precio, stock: etiqueta(n), ancha: true });
   }).join("")}</div>
-  <p class="hint">Mostacillas pony, bolitas y perlas que van entre las letras y a los costados.</p>`;
+  <p class="hint">Van entre las letras y a los costados.</p>
+  ${bloqueDetalles()}`;
 }
 
-function pasoDetalles() {
+function bloqueDetalles() {
   const n = cfg.detalles.length;
-  return `<h3 class="q">Cuentas especiales <small>${n}/${D.maxDetalles}</small></h3>
+  return `<h3 class="q sub">Detalles <small>opcional · ${n}/${D.maxDetalles}</small></h3>
   <div class="grid grid-cards">${D.detalles.map((d) => {
     const on = cfg.detalles.includes(d.id);
     const libre = disponible("detalle", d.id);
@@ -224,7 +244,7 @@ function pasoDetalles() {
 
 function pasoDijes() {
   const n = cfg.dijes.length;
-  return `<h3 class="q">Dije colgante <small>${n}/${D.maxDijes}</small></h3>
+  return `<h3 class="q">Dije colgante <small>opcional · ${n}/${D.maxDijes}</small></h3>
   <div class="grid grid-cards">${D.dijes.map((d) => {
     const on = cfg.dijes.includes(d.id);
     const libre = disponible("dije", d.id);
@@ -233,7 +253,7 @@ function pasoDijes() {
   <p class="hint">Opcional. Esmaltados con borde de metal, cuelgan al medio.</p>`;
 }
 
-const RENDER = { talle: pasoTalle, cordon: pasoCordon, letras: pasoLetras, cuentas: pasoCuentas, detalles: pasoDetalles, dijes: pasoDijes };
+const RENDER = { talle: pasoTalle, cordon: pasoCordon, letras: pasoLetras, cuentas: pasoCuentas, dijes: pasoDijes };
 
 function renderPasos() {
   $("#steps").innerHTML = PASOS.map((p, i) => `<button type="button" role="tab" class="step-pill ${i === paso ? "on" : ""}" aria-selected="${i === paso}" data-paso="${i}">
@@ -245,9 +265,12 @@ function renderPasos() {
 function renderPanel(animar) {
   const body = $("#panelBody");
   body.innerHTML = `<div class="step-body ${animar ? "enter" : ""}">${RENDER[PASOS[paso].id]()}
-    ${paso < PASOS.length - 1 ? `<button type="button" class="next-link" data-ir="${paso + 1}">Siguiente: ${PASOS[paso + 1].titulo} →</button>` : ""}</div>`;
+    </div>`;
   if (animar) body.scrollTop = 0;
-  $("#btnSiguiente").hidden = paso >= PASOS.length - 1;
+  const ultimo = paso >= PASOS.length - 1;
+  $("#btnSiguiente").hidden = ultimo;
+  $("#btnSiguiente").textContent = ultimo ? "" : `Siguiente: ${PASOS[paso + 1].titulo}`;
+  $("#addToCart").hidden = !ultimo;
   bindInputs();
 }
 

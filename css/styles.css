@@ -74,7 +74,6 @@ a { color: var(--teal); }
 
 /* ---------- Hero ---------- */
 .hero { position: relative; overflow: hidden; padding: 22px 20px 26px; display: grid; gap: 10px; background: var(--yellow); border-radius: 0 0 32px 32px; }
-.hero-logo { width: min(200px, 54vw); height: auto; margin: 0 0 2px; filter: drop-shadow(0 6px 10px rgba(134,92,138,.15)); }
 .hero::after { content: ""; position: absolute; right: -40px; bottom: -50px; width: 190px; height: 190px; opacity: .12; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 30'%3E%3Cg fill='%23865c8a'%3E%3Cellipse cx='20' cy='21' rx='7.8' ry='6.6'/%3E%3Ccircle cx='11.5' cy='13.5' r='3.3'/%3E%3Ccircle cx='16.8' cy='8.6' r='3.3'/%3E%3Ccircle cx='23.2' cy='8.6' r='3.3'/%3E%3Ccircle cx='28.5' cy='13.5' r='3.3'/%3E%3C/g%3E%3C/svg%3E") center / contain no-repeat; transform: rotate(-18deg); }
 .eyebrow { margin: 0; text-transform: uppercase; letter-spacing: .14em; font-size: 12px; font-weight: 900; color: var(--purple); }
 .hero h1 { font-size: clamp(34px, 10vw, 68px); font-weight: 700; letter-spacing: -.01em; color: var(--purple); }
@@ -314,7 +313,6 @@ tr:last-child td { border-bottom: 0; }
 @media (min-width: 720px) {
   section { padding: 48px 32px; }
   .hero { padding: 40px 32px 44px; margin: 0 0 8px; }
-  .hero-logo { width: 260px; }
   .hero-cta { grid-template-columns: auto 1fr; align-items: center; gap: 24px; }
   .inspo-list { display: grid; grid-template-columns: repeat(3, 1fr); overflow: visible; margin: 0; padding: 4px 0; }
   .how-list { grid-template-columns: repeat(2, 1fr); }
@@ -327,7 +325,6 @@ tr:last-child td { border-bottom: 0; }
   main { max-width: 1320px; margin: 0 auto; }
   .topbar { padding: 0 max(32px, calc((100vw - 1320px) / 2 + 32px)); }
   .hero { text-align: center; justify-items: center; margin: 16px 32px 8px; border-radius: 32px; }
-  .hero-logo { margin: 0 0 6px; }
   .hero .lead { margin-inline: auto; }
   .config {
     flex-direction: row; height: calc(100vh - var(--top-h) - 32px); min-height: 620px;
@@ -342,4 +339,41 @@ tr:last-child td { border-bottom: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
+}
+
+/* ===== v4: portada compacta, resumen, panel ===== */
+.hero { padding: 20px 20px 24px; gap: 8px; }
+.hero::after { width: 130px; height: 130px; right: -26px; bottom: -34px; opacity: .1; }
+.hero h1 { font-size: clamp(32px, 9vw, 60px); }
+.lead { margin: 0 0 6px; font-size: 16px; }
+.hero-cta { gap: 12px; }
+.perks { display: block; font-size: 13px; font-weight: 700; color: var(--purple); opacity: .8; }
+.q.sub { font-size: 18px; margin: 22px 0 10px; }
+.panel-foot .btn { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.resumen { margin-top: 18px; padding: 14px 16px; border-radius: 18px; background: #fffbea; border: 1.5px solid var(--line); }
+.resumen h4 { margin: 0 0 8px; font-family: var(--display); font-weight: 600; font-size: 17px; color: var(--purple); }
+.resumen ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 14px; }
+.resumen li { display: flex; justify-content: space-between; gap: 12px; }
+.resumen li span { color: var(--muted); }
+.resumen li b { font-weight: 700; white-space: nowrap; }
+.resumen-total { display: flex; justify-content: space-between; margin: 10px 0 0; padding-top: 10px; border-top: 1.5px dashed #ecd28a; font-family: var(--display); font-size: 19px; color: var(--purple); }
+.resumen-total b { font-weight: 600; }
+@media (min-width: 720px) {
+  .hero { padding: 36px 32px 38px; }
+}
+@media (min-width: 1000px) {
+  .logo img { height: 50px; }
+  .hero { margin: 16px 32px 16px; padding: 34px 32px 36px; }
+  .panel { flex-basis: 480px; }
+  .panel-body { padding: 20px 26px 26px; }
+  .q { font-size: 26px; }
+  .grid-cards { grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 12px; }
+  .grid-sw { grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 12px; }
+  .card { padding: 14px 8px; }
+  .card-ic svg { width: 56px; height: 38px; }
+  .card-name { font-size: 14px; }
+  .sw { width: 50px; height: 50px; }
+  .chip { padding: 12px 2px; }
+  .panel-foot { padding: 14px 20px; }
+  .panel-foot .btn { min-height: 52px; padding: 0 26px; font-size: 17px; }
 }
