@@ -17,6 +17,7 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { TextGeometry } from "three/addons/geometries/TextGeometry.js";
 import { FontLoader } from "three/addons/loaders/FontLoader.js";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { MeshoptDecoder } from "three/addons/libs/meshopt_decoder.module.js";
 
 const TAU = Math.PI * 2;
 const Y = new THREE.Vector3(0, 1, 0);
@@ -65,6 +66,58 @@ class Tweens {
 }
 
 const byId = (list, id) => list.find((x) => x.id === id);
+
+/* ------------------------------------------------------------------ */
+/* Modelos hechos en Blender (tools/blender/modelos.py)                 */
+/* ------------------------------------------------------------------ */
+let MODELOS = null; // nombre de malla -> geometría
+let TEXTURAS = null; // relieve horneado del cordón
+// largo de un tile de trenzado, en radios de cordón (lo imprime modelos.py)
+const TILE_CORDON = { paracord: 1.125, encerado: 2.1667 };
+
+// los modelos vienen cuantizados (meshopt): los pasamos a float para poder transformarlos
+function aFloat(attr) {
+  if (!attr || attr.array instanceof Float32Array) return attr;
+  const n = attr.count, k = attr.itemSize, out = new Float32Array(n * k);
+  const get = [attr.getX, attr.getY, attr.getZ, attr.getW];
+  for (let i = 0; i < n; i++) for (let j = 0; j < k; j++) out[i * k + j] = get[j].call(attr, i);
+  return new THREE.BufferAttribute(out, k);
+}
+
+async function cargarModelos(base) {
+  const loader = new GLTFLoader();
+  loader.setMeshoptDecoder(MeshoptDecoder);
+  const M = new Map();
+  const leer = async (archivo) => {
+    const g = await loader.loadAsync(base + archivo);
+    g.scene.updateMatrixWorld(true);
+    g.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute("position", aFloat(o.geometry.getAttribute("position")));
+      if (o.geometry.getAttribute("normal")) geo.setAttribute("normal", aFloat(o.geometry.getAttribute("normal")));
+      if (o.geometry.index) geo.setIndex(o.geometry.index);
+      geo.applyMatrix4(o.matrixWorld);
+      geo.computeBoundingBox();
+      geo.computeBoundingSphere();
+      M.set(o.name, geo);
+    });
+  };
+  await Promise.all([leer("letras.glb"), leer("piezas.glb")]);
+  return M;
+}
+
+async function cargarTexturas(base, renderer) {
+  const tl = new THREE.TextureLoader();
+  const T = {};
+  await Promise.all(["paracord", "encerado"].flatMap((n) => ["normal", "ao"].map(async (k) => {
+    const t = await tl.loadAsync(`${base}${n}-${k}.png`);
+    t.wrapS = t.wrapT = THREE.RepeatWrapping;
+    t.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
+    (T[n] ||= {})[k] = t;
+  })));
+  return T;
+}
 const col = (hex) => new THREE.Color(hex);
 
 /* ------------------------------------------------------------------ */
@@ -304,11 +357,23 @@ function geoPony() {
 }
 
 const ESC_CUENTA = 1.3;
-const ANCHO_CUENTA = Object.fromEntries(Object.entries({ pony: 0.07, redonda: 0.092, perla: 0.078, corazon: 0.13, flor: 0.125, carita: 0.1, estrella: 0.125, pelota: 0.096, mono: 0.15 }).map(([k, v]) => [k, v * ESC_CUENTA]));
+const ANCHO_CUENTA = Object.fromEntries(Object.entries({ pony: 0.07, redonda: 0.092, perla: 0.078, corazon: 0.13, flor: 0.125, carita: 0.1, estrella: 0.125, pelota: 0.096, tenis: 0.096, basquet: 0.096, rugby: 0.082, osito: 0.078, conejo: 0.066, mono: 0.15 }).map(([k, v]) => [k, v * ESC_CUENTA]));
+
+const matGomita = (hex) => cache("gom-" + hex, () => new THREE.MeshPhysicalMaterial({
+  color: hex, roughness: 0.12, transmission: 0.55, thickness: 0.05, ior: 1.45, clearcoat: 1, clearcoatRoughness: 0.05,
+  attenuationColor: hex, attenuationDistance: 0.08,
+}));
 
 function crearCuenta(c) {
   const g = new THREE.Group();
-  const m = matCuenta(c);
+  const m = c.gomita ? matGomita(c.color) : matCuenta(c);
+  if (MODELOS && MODELOS.has(c.tipo)) {
+    g.add(new THREE.Mesh(MODELOS.get(c.tipo), m));
+    const c2 = MODELOS.get(c.tipo + "_c2");
+    if (c2) g.add(new THREE.Mesh(c2, c.tipo === "carita" || c.tipo === "pelota" || c.tipo === "tenis" || c.tipo === "basquet" || c.tipo === "rugby" ? matMate(c.color2 || "#ffffff") : matAcrilico(c.color2 || "#ffffff")));
+    g.scale.setScalar(ESC_CUENTA);
+    return new THREE.Group().add(g);
+  }
   switch (c.tipo) {
     case "pony":
       g.add(new THREE.Mesh(geoPony(), m));
@@ -470,15 +535,28 @@ class Collar {
         : 0.5 + 0.5 * Math.cos(3 * ph - TAU * K * u);
       out.copy(oscuro).lerp(base, 0.35 + 0.65 * Math.pow(clamp(b, 0, 1), 0.6));
     };
-    const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.78, sheen: 0.55, sheenRoughness: 0.5, sheenColor: base.clone().lerp(col("#ffffff"), 0.4) });
-    g.add(new THREE.Mesh(barrido({ R, segs: K * (paracord ? 6 : 4), ring: 20, perfil, color }), mat));
-
-    // tramo superpuesto + colitas (el cordón da la vuelta y se cruza)
     const th = -Math.PI / 2;
     const R2 = R + rc * 2.15;
     const ext = 0.46;
-    const tramo = barrido({ R: R2, th0: th - ext, th1: th + ext, segs: Math.round(K * (ext / Math.PI) * 6), ring: 16, perfil, color });
-    g.add(new THREE.Mesh(tramo, mat));
+    const tex = TEXTURAS && TEXTURAS[tipo.id];
+    if (tex) {
+      // relieve trenzado horneado en Blender sobre un tubo liso
+      const liso = (u, v) => [rc * Math.cos(v * TAU), rc * Math.sin(v * TAU)];
+      const tile = TILE_CORDON[tipo.id] * rc;
+      const mat = new THREE.MeshPhysicalMaterial({
+        color: base, roughness: paracord ? 0.62 : 0.45, sheen: paracord ? 0.35 : 0.1, sheenRoughness: 0.5,
+        sheenColor: base.clone().lerp(col("#ffffff"), 0.25), normalMap: tex.normal, normalScale: new THREE.Vector2(1.1, 1.1),
+        aoMap: tex.ao, aoMapIntensity: 1, clearcoat: paracord ? 0 : 0.35, clearcoatRoughness: 0.4,
+      });
+      const segs = Math.round((TAU * R) / (rc * 0.5));
+      g.add(new THREE.Mesh(barrido({ R, segs, ring: 18, perfil: liso, uvRep: Math.round((TAU * R) / tile) }), mat));
+      const largo = 2 * ext * R2;
+      g.add(new THREE.Mesh(barrido({ R: R2, th0: th - ext, th1: th + ext, segs: Math.round(largo / (rc * 0.5)), ring: 16, perfil: liso, uvRep: largo / tile }), mat));
+    } else {
+      const mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.78, sheen: 0.55, sheenRoughness: 0.5, sheenColor: base.clone().lerp(col("#ffffff"), 0.4) });
+      g.add(new THREE.Mesh(barrido({ R, segs: K * (paracord ? 6 : 4), ring: 20, perfil, color }), mat));
+      g.add(new THREE.Mesh(barrido({ R: R2, th0: th - ext, th1: th + ext, segs: Math.round(K * (ext / Math.PI) * 6), ring: 16, perfil, color }), mat));
+    }
     const punta = geo("punta-" + rc, () => new THREE.SphereGeometry(rc * 1.05, 16, 12));
     [th - ext, th + ext].forEach((a) => {
       const p = new THREE.Mesh(punta, matCordon("#" + oscuro.getHexString()));
@@ -490,7 +568,11 @@ class Collar {
     const mNudo = matCordon("#" + base.clone().multiplyScalar(0.9).getHexString());
     [th - 0.2, th + 0.2].forEach((a) => {
       const nudo = new THREE.Group();
-      for (let i = 0; i < 5; i++) {
+      if (MODELOS && MODELOS.has("nudo")) {
+        const v = new THREE.Mesh(MODELOS.get("nudo"), mNudo);
+        v.scale.setScalar(rc);
+        nudo.add(v);
+      } else for (let i = 0; i < 5; i++) {
         const v = new THREE.Mesh(vuelta, mNudo);
         v.rotation.y = Math.PI / 2;
         v.rotation.z = (i % 2 ? 1 : -1) * 0.12;
@@ -520,10 +602,10 @@ class Collar {
     });
     const gap = 0.004;
     const largoCentro = centro.reduce((a, it) => a + it.w + gap, 0);
-    // la parte con cuentas cubre ~60% del collar
-    const lado = Math.max(0.28, (0.6 * TAU * R - largoCentro) / 2);
+    // como en los collares reales: nombre al medio, pocas cuentas y cordón a la vista
+    const lado = Math.max(0.22, (0.4 * TAU * R - largoCentro) / 2);
     const especiales = (c.detalles || []).map((id) => byId(D.detalles, id)).filter(Boolean);
-    const slots = [1, 5, 9];
+    const slots = [1, 4, 7];
     const costado = [];
     let usado = 0, k = 0;
     while (usado < lado && k < 60) {
@@ -550,6 +632,8 @@ class Collar {
   }
 
   geoLetra(ch) {
+    const m = MODELOS && MODELOS.get("L_" + ch.codePointAt(0));
+    if (m) return m;
     return geo("letra-" + ch, () => {
       const g = new TextGeometry(ch, {
         font: this.ctx.fuente, size: 0.16, depth: 0.045, curveSegments: 10,
@@ -617,6 +701,20 @@ class Collar {
 
   /* --------- dijes colgantes al medio --------- */
   crearDije(d) {
+    if (MODELOS && MODELOS.has(`dije_${d.forma}_c1`)) {
+      const g = new THREE.Group();
+      const resina = !MODELOS.has(`dije_${d.forma}_metal`);
+      const pinta = (hex) => (resina ? matAcrilico(hex) : matEsmalte(hex));
+      const mats = {
+        metal: () => matMetal(d.borde || "dorado"), argolla: () => matMetal(d.borde || "plateado"),
+        c1: () => pinta(d.color), c2: () => pinta(d.color2 || "#ffffff"), c3: () => pinta(d.color3 || "#2b2118"),
+      };
+      for (const suf of Object.keys(mats)) {
+        const geo_ = MODELOS.get(`dije_${d.forma}_${suf}`);
+        if (geo_) g.add(new THREE.Mesh(geo_, mats[suf]()));
+      }
+      return new THREE.Group().add(g);
+    }
     const g = new THREE.Group();
     const formas = { huella: () => formaHuella(0.52), corazon: () => formaCorazon(0.42), hueso: () => formaHueso(0.55), estrella: () => formaEstrella(0.95) };
     const def = formas[d.forma]();
@@ -737,7 +835,7 @@ export function soportaWebGL() {
   }
 }
 
-export async function crearVisor(contenedor, D, { fuente }) {
+export async function crearVisor(contenedor, D, { fuente, modelos = "assets/modelos/", texturas = "assets/texturas/" }) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" });
   const movil = matchMedia("(max-width: 800px)").matches;
   renderer.setPixelRatio(Math.min(devicePixelRatio, movil ? 2 : 2));
@@ -773,7 +871,11 @@ export async function crearVisor(contenedor, D, { fuente }) {
   scene.add(new THREE.HemisphereLight("#fff8f0", "#d9c3a8", 0.35));
 
 
-  const fontData = await (await fetch(fuente)).json();
+  const [fontData] = await Promise.all([
+    fetch(fuente).then((r) => r.json()),
+    cargarModelos(modelos).then((m) => { MODELOS = m; }).catch((e) => console.warn("Modelos 3D: uso las formas de respaldo", e)),
+    cargarTexturas(texturas, renderer).then((t) => { TEXTURAS = t; }).catch((e) => console.warn("Texturas del cordón no disponibles", e)),
+  ]);
   const ctx = { D, fuente: new FontLoader().parse(fontData), gltf: new GLTFLoader() };
 
   const rig = new THREE.Group();

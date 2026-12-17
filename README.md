@@ -33,3 +33,33 @@ npm run serve
 ```
 
 `npm run fuente` regenera la tipografía 3D (Fredoka Bold, licencia OFL) en `assets/fonts/`.
+
+## Modelos 3D (Blender)
+
+Las letras, cuentas, dijes, el nudo corredizo y el trenzado de los cordones
+se modelan con Blender desde código, en `tools/blender/`:
+
+- `modelos.py` arma todo y exporta:
+  - `assets/modelos/letras.glb`: letras burbuja A–Z, Ñ y 0–9 (`L_<código>`).
+  - `assets/modelos/piezas.glb`: cuentas (`pony`, `corazon` + `corazon_c2`, `tenis`…), dijes
+    (`dije_<forma>_metal|c1|c2|c3|argolla`) y el `nudo`.
+  - `assets/texturas/{paracord,encerado}-{normal,ao}.png`: el trenzado horneado con Cycles.
+- Las piezas van sin material: la web las pinta con los colores de `js/stock.js`
+  (`color`, `color2`, `color3`, `borde`). Si un modelo no carga, el visor usa formas de respaldo.
+
+Para regenerarlos hace falta Blender 4.2 o más nuevo (o el módulo `bpy` de pip) y la fuente Fredoka Bold (.ttf):
+
+```bash
+blender -b -P tools/blender/modelos.py -- --fuente Fredoka-Bold.ttf
+```
+
+```bash
+npx gltf-transform meshopt assets/modelos/piezas.glb assets/modelos/piezas.glb --level medium
+```
+
+```bash
+npx gltf-transform meshopt assets/modelos/letras.glb assets/modelos/letras.glb --level medium
+```
+
+Opciones: `--solo letras|piezas|cordones` y `--prueba render.png` (render de control).
+Si cambiás el largo del trenzado en `modelos.py`, actualizá `TILE_CORDON` en `src/visor3d.js`.

@@ -114,6 +114,11 @@ function cuentaSVG(c, x, y, r) {
     case "estrella": return `<path transform="translate(${x} ${y}) scale(${r / 10})" fill="${c.color}" stroke="rgba(0,0,0,.12)" stroke-linejoin="round" d="M0-10 2.9-4 9.5-3.1 4.7 1.5 5.9 8.1 0 5 -5.9 8.1-4.7 1.5-9.5-3.1-2.9-4z"/>`;
     case "pelota": return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.color}" stroke="rgba(0,0,0,.1)"/><path d="M${x - r * 0.55} ${y - r * 0.8}q${r * 0.5} ${r * 0.8} 0 ${r * 1.6}M${x + r * 0.55} ${y - r * 0.8}q${-r * 0.5} ${r * 0.8} 0 ${r * 1.6}" fill="none" stroke="${c.color2}" stroke-width="${r * 0.14}" stroke-dasharray="${r * 0.2} ${r * 0.12}"/>`;
     case "mono": return `<path transform="translate(${x} ${y}) scale(${r / 10})" fill="${c.color}" stroke="rgba(0,0,0,.12)" d="M0 0C-4-6-11-8-11-2S-4 6 0 0C4 6 11 4 11-2S4-6 0 0z"/><circle cx="${x}" cy="${y}" r="${r * 0.25}" fill="${c.color}" stroke="rgba(0,0,0,.15)"/>`;
+    case "tenis": return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.color}" stroke="rgba(0,0,0,.1)"/><path d="M${x - r * 0.95} ${y - r * 0.3}q${r * 0.95} ${r * 0.75} ${r * 1.9} 0M${x - r * 0.95} ${y + r * 0.3}" fill="none" stroke="${c.color2}" stroke-width="${r * 0.16}"/><path d="M${x - r * 0.7} ${y - r * 0.75}q${r * 0.7} ${r * 0.6} ${r * 1.4} 0" fill="none" stroke="${c.color2}" stroke-width="${r * 0.16}" transform="rotate(180 ${x} ${y})"/>${sh}`;
+    case "basquet": return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.color}" stroke="rgba(0,0,0,.12)"/><path d="M${x - r} ${y}h${r * 2}M${x} ${y - r}v${r * 2}M${x - r * 0.7} ${y - r * 0.7}q${r * 0.45} ${r * 0.7} 0 ${r * 1.4}M${x + r * 0.7} ${y - r * 0.7}q${-r * 0.45} ${r * 0.7} 0 ${r * 1.4}" fill="none" stroke="${c.color2}" stroke-width="${r * 0.1}"/>${sh}`;
+    case "rugby": return `<ellipse cx="${x}" cy="${y}" rx="${r * 1.05}" ry="${r * 0.72}" fill="${c.color}" stroke="rgba(0,0,0,.12)"/><path d="M${x - r * 0.4} ${y}h${r * 0.8}${[-0.25, 0, 0.25].map((k) => `M${x + r * k} ${y - r * 0.15}v${r * 0.3}`).join("")}" stroke="${c.color2}" stroke-width="${r * 0.1}" stroke-linecap="round"/>${sh}`;
+    case "osito": return `<g fill="${c.color}" fill-opacity=".85" stroke="rgba(0,0,0,.12)"><circle cx="${x - r * 0.55}" cy="${y - r * 0.75}" r="${r * 0.3}"/><circle cx="${x + r * 0.55}" cy="${y - r * 0.75}" r="${r * 0.3}"/><circle cx="${x}" cy="${y - r * 0.35}" r="${r * 0.6}"/><ellipse cx="${x}" cy="${y + r * 0.45}" rx="${r * 0.65}" ry="${r * 0.6}"/></g>${sh}`;
+    case "conejo": return `<g fill="${c.color}" stroke="rgba(0,0,0,.12)"><ellipse cx="${x - r * 0.32}" cy="${y - r * 0.7}" rx="${r * 0.22}" ry="${r * 0.5}"/><ellipse cx="${x + r * 0.32}" cy="${y - r * 0.7}" rx="${r * 0.22}" ry="${r * 0.5}"/><circle cx="${x}" cy="${y + r * 0.15}" r="${r * 0.7}"/></g><circle cx="${x - r * 0.25}" cy="${y + r * 0.05}" r="${r * 0.08}" fill="#2b2118"/><circle cx="${x + r * 0.25}" cy="${y + r * 0.05}" r="${r * 0.08}" fill="#2b2118"/>`;
     case "perla": return `<circle cx="${x}" cy="${y}" r="${r * 0.9}" fill="${c.color}" stroke="rgba(0,0,0,.08)"/>${sh}`;
     default: return `<circle cx="${x}" cy="${y}" r="${r}" fill="${c.color}" stroke="rgba(0,0,0,.1)"/>${sh}`;
   }
@@ -131,8 +136,24 @@ const DIJE_FORMA = {
   hueso: `<path d="M9 15a4.5 4.5 0 1 1 3.5-6h15a4.5 4.5 0 1 1 3.5 6 4.5 4.5 0 1 1-3.5 6h-15A4.5 4.5 0 1 1 9 15z"/>`,
   estrella: `<path d="M20 3l3.3 7 7.6.9-5.6 5.2 1.5 7.5L20 20l-6.8 3.6 1.5-7.5L9.1 10.9l7.6-.9z"/>`,
 };
+const PETALOS = (n, rx, ry, d) => Array.from({ length: n }, (_, i) => `<ellipse cx="20" cy="${15 - d}" rx="${rx}" ry="${ry}" transform="rotate(${(360 / n) * i} 20 15)"/>`).join("");
+Object.assign(DIJE_FORMA, {
+  margarita: (d) => `${PETALOS(8, 3.2, 5.2, 6.5)}<circle cx="20" cy="15" r="4.2" fill="${d.color2}"/>`,
+  medalla: (d) => `<circle cx="20" cy="15" r="11"/><path fill="${d.color2}" stroke="none" d="M20 21C12 16 13.5 9 17 9c1.6 0 3 1 3 2.2 0-1.2 1.4-2.2 3-2.2 3.5 0 5 7-3 12z"/>`,
+  sandia: (d) => `<path fill="${d.color2}" d="M6 8h28L20 27z"/><path d="M9 9.5h22L20 24.5z" stroke="none"/>${[[15, 12], [20, 13], [25, 12], [20, 17]].map(([a, b]) => `<ellipse cx="${a}" cy="${b}" rx=".9" ry="1.4" fill="${d.color3}" stroke="none"/>`).join("")}`,
+  flor: (d) => `${PETALOS(5, 4.6, 5.4, 6)}<circle cx="20" cy="15" r="3.6" fill="${d.color2}"/>`,
+  girasol: (d) => `${PETALOS(12, 2.6, 4.6, 8)}<circle cx="20" cy="15" r="6.6" fill="${d.color2}"/><g fill="${d.color3}" stroke="none"><circle cx="17.6" cy="13.6" r="1"/><circle cx="22.4" cy="13.6" r="1"/></g><path d="M17 16.6q3 2.6 6 0" fill="none" stroke="${d.color3}" stroke-width="1.1" stroke-linecap="round"/>`,
+  huellar: (d) => `<ellipse cx="20" cy="17" rx="11" ry="10"/><g fill="${d.color2}" stroke="none"><ellipse cx="20" cy="20" rx="4.6" ry="3.8"/><circle cx="14.2" cy="14" r="2"/><circle cx="18" cy="11" r="2"/><circle cx="22" cy="11" r="2"/><circle cx="25.8" cy="14" r="2"/></g>`,
+});
+DIJE_FORMA.corazonr = DIJE_FORMA.corazon;
+DIJE_FORMA.estrellar = DIJE_FORMA.estrella;
+const DIJE_RESINA = new Set(["flor", "girasol", "huellar", "corazonr", "estrellar"]);
 const METAL = { dorado: "#d9ad45", plateado: "#c3c9d2" };
-const icDije = (d) => svg(`<g fill="${d.color}" stroke="${METAL[d.borde] || METAL.dorado}" stroke-width="2.2" stroke-linejoin="round">${DIJE_FORMA[d.forma] || DIJE_FORMA.huella}</g>`);
+const icDije = (d) => {
+  const f = DIJE_FORMA[d.forma] || DIJE_FORMA.huella;
+  const borde = DIJE_RESINA.has(d.forma) ? "rgba(0,0,0,.14)" : METAL[d.borde] || METAL.dorado;
+  return svg(`<g fill="${d.color}" stroke="${borde}" stroke-width="${DIJE_RESINA.has(d.forma) ? 0.8 : 2.2}" stroke-linejoin="round">${typeof f === "function" ? f(d) : f}</g>`);
+};
 
 function icEstilo(e) {
   return svg(["A", "B", "C"].map((l, i) => `<text x="${8 + i * 12}" y="21" font-size="17" font-weight="700" text-anchor="middle" fill="${e.colores[i % e.colores.length]}" font-family="Fredoka, Nunito, sans-serif" stroke="rgba(0,0,0,.18)" stroke-width=".6" paint-order="stroke">${l}</text>`).join(""));
