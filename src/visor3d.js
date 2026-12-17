@@ -359,7 +359,12 @@ function geoPony() {
   });
 }
 
-const ESC_CUENTA = 1.3;
+// Proporciones medidas en las fotos de los collares (talle S, radio ≈ 1):
+// pony ≈ 0,19 de diámetro, letra ≈ 0,40 de alto, dije ≈ 0,28 de alto.
+const ESC_CUENTA = 1.75;
+const ESC_LETRA = [2.7, 2.7, 2.0];
+const ESC_DIJE = 1.7;
+const HUECO_DIJE = 0.05; // cordón libre donde se engancha la argolla del dije
 const ANCHO_CUENTA = Object.fromEntries(Object.entries({ pony: 0.07, redonda: 0.092, perla: 0.078, corazon: 0.13, flor: 0.125, carita: 0.1, estrella: 0.125, pelota: 0.096, tenis: 0.096, basquet: 0.096, rugby: 0.082, osito: 0.078, conejo: 0.066, mono: 0.15 }).map(([k, v]) => [k, v * ESC_CUENTA]));
 
 const matGomita = (hex) => cache("gom-" + hex, () => new THREE.MeshPhysicalMaterial({
@@ -606,7 +611,7 @@ class Collar {
     const gap = 0.004;
     const largoCentro = centro.reduce((a, it) => a + it.w + gap, 0);
     // como en los collares reales: nombre al medio, pocas cuentas y cordón a la vista
-    const lado = Math.max(0.22, (0.4 * TAU * R - largoCentro) / 2);
+    const lado = Math.max(0.3, (0.5 * TAU * R - largoCentro) / 2);
     const especiales = (c.detalles || []).map((id) => byId(D.detalles, id)).filter(Boolean);
     const slots = [1, 4, 7];
     const costado = [];
@@ -623,14 +628,26 @@ class Collar {
     const items = [];
     let s = -largoCentro / 2;
     centro.forEach((it) => { items.push({ ...it, s: s + it.w / 2 }); s += it.w + gap; });
+    // dijes: uno a la izquierda del nombre (como en las fotos), o uno a cada lado
+    const nDijes = (c.dijes || []).filter((id) => byId(D.dijes, id)).length;
+    const ladosDije = nDijes >= 2 ? [-1, 1] : nDijes === 1 ? (centro.length ? [-1] : [0]) : [];
+    this.sDijes = ladosDije.includes(0) ? [0] : [];
     [1, -1].forEach((lado) => {
       let d = centro.length ? largoCentro / 2 : gap / 2;
+      if (ladosDije.includes(lado)) {
+        // una cuenta entre el nombre y la argolla, así el dije no queda tapado por la letra
+        const esp = paleta.espaciador, w = ANCHO_CUENTA[esp.tipo] || 0.08;
+        items.push({ clave: `${lado > 0 ? "d" : "i"}D:${esp.tipo}:${esp.color}`, cuenta: esp, w, s: lado * (d + w / 2), orden: 0 });
+        d += w + gap;
+        this.sDijes[ladosDije.indexOf(lado)] = lado * (d + HUECO_DIJE / 2);
+        d += HUECO_DIJE;
+      }
+      if (ladosDije.includes(0)) d += HUECO_DIJE / 2;
       costado.forEach((it) => {
         items.push({ clave: `${lado > 0 ? "d" : "i"}${it.k}:${it.cuenta.tipo}:${it.cuenta.color}`, cuenta: it.cuenta, w: it.w, s: lado * (d + it.w / 2), orden: it.k });
         d += it.w + gap;
       });
     });
-    this.altoCentro = texto.length ? 0.1 : 0.05;
     return items.map((it) => ({ ...it, th: Math.PI / 2 - it.s / R }));
   }
 
@@ -651,7 +668,7 @@ class Collar {
   }
   anchoLetra(ch) {
     const b = this.geoLetra(ch).boundingBox;
-    return b.max.x - b.min.x;
+    return (b.max.x - b.min.x) * ESC_LETRA[0];
   }
 
   construirFila(rehacer) {
@@ -663,6 +680,7 @@ class Collar {
       let p = this.piezas.get(it.clave);
       if (!p) {
         const obj = it.letra ? new THREE.Group().add(new THREE.Mesh(this.geoLetra(it.letra), matAcrilico(it.color))) : crearCuenta(it.cuenta);
+        if (it.letra) obj.children[0].scale.set(...ESC_LETRA);
         this.sombras(obj);
         this.fila.add(obj);
         p = { obj, th: it.th, thT: it.th, dy: 0, spin: 0 };
@@ -716,6 +734,7 @@ class Collar {
         const geo_ = MODELOS.get(`dije_${d.forma}_${suf}`);
         if (geo_) g.add(new THREE.Mesh(geo_, mats[suf]()));
       }
+      g.scale.setScalar(ESC_DIJE);
       return new THREE.Group().add(g);
     }
     const g = new THREE.Group();
@@ -736,7 +755,7 @@ class Collar {
   construirColgantes() {
     const c = this.cfg;
     const ids = (c.dijes || []).filter((id) => byId(this.D.dijes, id));
-    const angs = ids.length === 2 ? [-0.32, 0.32] : [0];
+    const angs = ids.map(() => 0);
     const vivas = new Set(ids);
     for (const [k, h] of this.colgantes) {
       if (vivas.has(k)) continue;
@@ -745,21 +764,24 @@ class Collar {
       const o = h.pivot;
       this.tweens.add(0.25, (p) => o.scale.setScalar(Math.max(0.001, 1 - ease.inCubic(p))), { done: () => this.quitar(o) });
     }
-    const y0 = -this.altoCentro - 0.012;
-    this.pivote = new THREE.Vector3(0, y0, this.m.R + 0.012);
+    const { R, rc } = this.m;
+    this.pivote = new THREE.Vector3(0, 0, R);
+    const rAro = rc + 0.014;
     ids.forEach((id, i) => {
       let h = this.colgantes.get(id);
       if (!h) {
         const pivot = new THREE.Group();
-        const aro = new THREE.Mesh(geo("aro", () => new THREE.TorusGeometry(0.022, 0.005, 8, 28)), matMetal(byId(this.D.dijes, id).borde));
+        // argollita que abraza el cordón; el dije cuelga de ella
+        const aro = new THREE.Mesh(geo("aro-" + rAro.toFixed(3), () => new THREE.TorusGeometry(rAro, 0.0065, 10, 32)), matMetal(byId(this.D.dijes, id).borde));
         aro.rotation.y = Math.PI / 2;
-        aro.position.y = -0.018;
+        aro.position.y = -0.006;
         pivot.add(aro);
         const cuerpo = this.crearDije(byId(this.D.dijes, id));
-        cuerpo.position.y = -0.034;
+        cuerpo.position.y = -rAro - 0.004;
         pivot.add(cuerpo);
         this.sombras(pivot);
-        h = { pivot, ax: 0, axV: 0, az: angs[i], azV: 0, rest: angs[i], restT: angs[i], z: i * 0.006 };
+        pivot.rotation.order = "YXZ";
+        h = { pivot, ax: 0, axV: 0, az: angs[i], azV: 0, rest: angs[i], restT: angs[i], th: Math.PI / 2 };
         this.colgantes.set(id, h);
         this.colgGrupo.add(pivot);
         if (!this.instant) {
@@ -772,15 +794,24 @@ class Collar {
         }
       }
       h.restT = angs[i];
+      h.thT = Math.PI / 2 - (this.sDijes[i] || 0) / R;
     });
     this.ubicarColgantes(0);
+  }
+
+  // giro del collar que deja el primer dije de frente (para la vista "dijes")
+  yawDije() {
+    const h = this.colgantes.values().next().value;
+    return h ? h.thT - Math.PI / 2 : null;
   }
 
   ubicarColgantes(dt) {
     for (const h of this.colgantes.values()) {
       h.rest = dt ? damp(h.rest, h.restT, 6, dt) : h.restT;
-      h.pivot.position.set(this.pivote.x, this.pivote.y + (h.drop || 0), this.pivote.z + h.z);
-      h.pivot.rotation.set(h.ax, 0, h.az);
+      h.th = dt && !this.instant ? damp(h.th, h.thT, 11, dt) : h.thT;
+      const r = this.pivote.z;
+      h.pivot.position.set(r * Math.cos(h.th), h.drop || 0, r * Math.sin(h.th));
+      h.pivot.rotation.set(h.ax, Math.PI / 2 - h.th, h.az);
     }
   }
 
@@ -822,10 +853,10 @@ const VISTAS = {
   general: { target: [0, -0.25, 0], dist: 5.0, elev: 0.38 },
   talle: { target: [0, -0.25, 0], dist: 5.0, elev: 0.38 },
   cordon: { target: [0, -0.02, 0.8], dist: 2.5, elev: 0.3, yaw: Math.PI },
-  letras: { target: [0, 0, 0.95], dist: 2.05, elev: 0.1, yaw: 0 },
+  letras: { target: [0, -0.03, 0.95], dist: 3.1, elev: 0.12, yaw: 0 },
   cuentas: { target: [0, -0.05, 0.55], dist: 3.5, elev: 0.3, yaw: 0 },
   detalles: { target: [0, -0.05, 0.6], dist: 3.2, elev: 0.26, yaw: 0 },
-  dijes: { target: [0, -0.22, 0.95], dist: 2.3, elev: 0.06, yaw: 0 },
+  dijes: { target: [0, -0.16, 0.98], dist: 2.4, elev: 0.1, yaw: 0 },
   foto: { target: [0, -0.2, 0.1], dist: 3.4, elev: 0.55 },
 };
 
@@ -980,8 +1011,9 @@ export async function crearVisor(contenedor, D, { fuente, modelos = "assets/mode
   function giro(dt, t) {
     const quieto = t - st.ultimoToque > 2.6;
     if (!st.arrastrando) {
-      if (st.yawLock !== null && quieto) {
-        const obj = st.yawLock + TAU * Math.round((st.yaw - st.yawLock) / TAU);
+      const lock = st.vista === "dijes" ? collar.yawDije() ?? st.yawLock : st.yawLock;
+      if (lock !== null && quieto) {
+        const obj = lock + TAU * Math.round((st.yaw - lock) / TAU);
         const acc = 26 * (obj - st.yaw) - 9 * st.yawVel;
         st.yawVel += acc * dt;
       } else if (quieto) {

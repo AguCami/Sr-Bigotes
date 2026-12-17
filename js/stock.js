@@ -36,8 +36,8 @@ window.SR_BIGOTES = {
 
   // Todos se ajustan con nudo corredizo
   tiposCordon: [
-    { id: "paracord", nombre: "Paracord", detalle: "Trenzado, grueso y súper resistente", grosor: 0.032 },
-    { id: "encerado", nombre: "Hilo encerado", detalle: "Finito y liviano, ideal para gatos", grosor: 0.017 },
+    { id: "paracord", nombre: "Paracord", detalle: "Trenzado, grueso y súper resistente", grosor: 0.042 },
+    { id: "encerado", nombre: "Hilo encerado", detalle: "Finito y liviano, ideal para gatos", grosor: 0.022 },
   ],
 
   cordones: [
