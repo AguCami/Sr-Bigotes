@@ -6,7 +6,7 @@ Genera:
   assets/texturas/*.png       relieve horneado del paracord y del hilo encerado
 
 Uso (Blender como módulo de Python):
-  pip install bpy fonttools
+  pip install bpy fonttools pillow scipy
   python tools/blender/modelos.py --fuente fredoka-700.ttf [--prueba render.png]
 
 Convenciones (unidades del visor): el eje X es el del cordón, Z es arriba y
@@ -135,52 +135,97 @@ def estrella2d(r1, r2, puntas=5):
 
 
 # ---------------------------------------------------------------- letras
+# Letras "globo": se dibuja la letra plana y cada punto se infla según su
+# distancia al borde (como se infla un globo). Así los trazos quedan redondos
+# y gorditos pero los agujeros de la A, B, P, R… siguen abiertos.
+RES_LETRA = 220      # alto del glifo en píxeles al rasterizar
+GROSOR_LETRA = 0.21  # medio espesor máximo, en altos de letra
+ENGORDE = 0.075      # cuánto se engorda el trazo de la fuente (las letras reales son más gruesas)
+ACHIQUE_AGUJERO = 0.022  # cuánto se achican los agujeros de las letras
+
+
+def mascara_letra(fuente, ch):
+    import numpy as np
+    from PIL import Image, ImageDraw, ImageFont
+    f = ImageFont.truetype(fuente, int(RES_LETRA * 1.35))
+    im = Image.new("L", (RES_LETRA * 3, RES_LETRA * 3), 0)
+    ImageDraw.Draw(im).text((RES_LETRA * 0.6, RES_LETRA * 0.4), ch, font=f, fill=255)
+    m = np.array(im) > 127
+    from scipy.ndimage import distance_transform_edt
+    from scipy.ndimage import binary_closing, binary_fill_holes
+    # agujeros y huecos de la letra (el ojo de la P, los brazos de la E, la S…):
+    # se achican poco, así la letra se sigue leyendo aunque el trazo engorde
+    r = int(0.11 * RES_LETRA)
+    yy, xx = np.mgrid[-r:r + 1, -r:r + 1]
+    pad = r + 2
+    mp = np.pad(m, pad)
+    cerrada = binary_closing(mp, structure=(xx * xx + yy * yy) <= r * r)[pad:-pad, pad:-pad]
+    agujeros = (binary_fill_holes(m) | cerrada) & ~m
+    agujeros = distance_transform_edt(agujeros) > ACHIQUE_AGUJERO * RES_LETRA
+    # fuera los rinconcitos (dejarían muescas en la M, la N, la K…)
+    from scipy.ndimage import label
+    etiquetas, n = label(agujeros)
+    tam = np.bincount(etiquetas.ravel())
+    agujeros = np.isin(etiquetas, [i for i in range(1, n + 1) if tam[i] > 0.006 * RES_LETRA ** 2])
+    m = (distance_transform_edt(~m) <= ENGORDE * RES_LETRA) & ~agujeros
+    ys, xs = np.nonzero(m)
+    m = m[max(0, ys.min() - 6):ys.max() + 7, max(0, xs.min() - 6):xs.max() + 7]
+    return m
+
+
+def malla_globo(nombre, m, alto_px, r0):
+    """Superficie de alturas a dos caras sobre la máscara m (True = letra)."""
+    import numpy as np
+    from scipy.ndimage import distance_transform_edt, gaussian_filter
+    d = distance_transform_edt(m)
+    t = np.clip(d / r0, 0, 1)
+    z = GROSOR_LETRA * alto_px * np.sqrt(1 - (1 - t) ** 2)
+    z = gaussian_filter(z, 1.2) * m
+    paso = 2
+    H, W = m.shape
+    bm = bmesh.new()
+    k = 1.0 / alto_px
+    dentro = lambda y, x: 0 <= y < H and 0 <= x < W and m[y, x]
+    borde = {}
+    for y in range(0, H, paso):
+        for x in range(0, W, paso):
+            if m[y, x] and not all(dentro(y + dy, x + dx) for dy, dx in ((paso, 0), (-paso, 0), (0, paso), (0, -paso),
+                                                                           (paso, paso), (-paso, -paso), (paso, -paso), (-paso, paso))):
+                borde[(y, x)] = bm.verts.new(((x - W / 2) * k, 0, (H - y) * k))
+    borde_v = set(borde.values())
+    for lado in (1, -1):
+        idx = dict(borde)  # el borde es compartido: la piel queda cerrada
+        for y in range(0, H, paso):
+            for x in range(0, W, paso):
+                if m[y, x] and (y, x) not in borde:
+                    idx[(y, x)] = bm.verts.new(((x - W / 2) * k, -lado * z[y, x] * k, (H - y) * k))
+        for (y, x), v in idx.items():
+            q = [idx.get(c) for c in ((y, x), (y, x + paso), (y + paso, x + paso), (y + paso, x))]
+            if all(q) and not (lado < 0 and all(v in borde_v for v in q)):
+                bm.faces.new(q if lado > 0 else q[::-1])
+    me = bpy.data.meshes.new(nombre)
+    bm.to_mesh(me)
+    bm.free()
+    return vincular(bpy.data.objects.new(nombre, me))
+
+
 def letras(fuente, alto=0.148, caras=2600):
-    font = bpy.data.fonts.load(fuente)
+    from scipy.ndimage import distance_transform_edt
+    # medio ancho de trazo de la fuente (de la "I"): fija lo redondo del perfil
+    mi = mascara_letra(fuente, "I")
+    r0 = distance_transform_edt(mi).max() * 1.05
     objs, escala = [], None
     for ch in LETRAS:
-        if ch == "8":  # el contorno del 8 en la fuente viene dañado: lo armamos con dos aros
-            aros = []
-            for cy, rx, ry in ((0.515, 0.175, 0.155), (0.19, 0.205, 0.175)):
-                aros.append(tubo("aro8", [(rx * math.cos(a), cy + ry * math.sin(a), 0) for a in (TAU * i / 64 for i in range(64))],
-                                 0.098, 6, ciclica=True))
-            o = aros[0]
-            o.select_set(True)
-            aros[1].select_set(True)
-            bpy.context.view_layer.objects.active = o
-            bpy.ops.object.join()
-            o = bpy.context.view_layer.objects.active
-            transformar(o, Matrix.Diagonal((1, 1, 1.65, 1)))
-            transformar(o, Matrix.Rotation(math.radians(90), 4, "X"))
-            o = inflar(o, 0.012, 12, 0.8, caras=caras)
-            mn, mx = caja(o)
-            transformar(o, Matrix.Scale(alto / (mx.z - mn.z), 4))
-            mn, mx = caja(o)
-            mover(o, (-(mn.x + mx.x) / 2, -(mn.y + mx.y) / 2, -(alto / 2) - mn.z))
-            objs.append(renombrar(o, "L_%d" % ord(ch)))
-            continue
-        cu = bpy.data.curves.new("t", "FONT")
-        cu.body, cu.font, cu.size = ch, font, 1.0
-        cu.extrude, cu.bevel_depth, cu.bevel_resolution, cu.offset = 0.10, 0.062, 4, -0.03
-        cu.align_x = "CENTER"
-        o = evaluar(vincular(bpy.data.objects.new("t", cu)), "t")
-        # algunos contornos de la fuente traen un punto perdido lejos (el "8"): afuera
-        bm = bmesh.new()
-        bm.from_mesh(o.data)
-        lejos = [v for v in bm.verts if abs(v.co.x) > 0.9 or v.co.y > 1.1 or v.co.y < -0.4]
-        bmesh.ops.delete(bm, geom=lejos, context="VERTS")
-        bm.to_mesh(o.data)
-        bm.free()
-        transformar(o, Matrix.Rotation(math.radians(90), 4, "X"))
-        o = inflar(o, 0.012, 12, 0.8, caras=caras)
+        m = mascara_letra(fuente, ch)
+        o = malla_globo("t", m, RES_LETRA, r0)
+        # el remallado cierra la costura del borde y deja una sola piel lisa
+        o = inflar(o, 0.012, 10, 0.7, caras=caras)
         if escala is None:  # la "A" fija la escala de todas
             mn, mx = caja(o)
             escala = alto / (mx.z - mn.z)
         transformar(o, Matrix.Scale(escala, 4))
-        # centrado horizontal y en profundidad; en altura, sobre la línea de base
         mn, mx = caja(o)
-        mover(o, (-(mn.x + mx.x) / 2, -(mn.y + mx.y) / 2, 0))
-        mover(o, (0, 0, -(alto / 2) - mn.z if ch != "Ñ" else -(alto / 2) - mn.z))
+        mover(o, (-(mn.x + mx.x) / 2, -(mn.y + mx.y) / 2, -(alto / 2) - mn.z))
         objs.append(renombrar(o, "L_%d" % ord(ch)))
     return objs
 
@@ -481,18 +526,21 @@ def dijes():
 
 # ---------------------------------------------------------------- nudo corredizo
 def nudo():
-    """Vueltas apretadas de cordón alrededor de dos tramos paralelos.
+    """Nudo corredizo: un bollito compacto de vueltas de cordón apretadas
+    (las vueltas se tocan y se funden un poco, como el paracord real).
     Unidades de grosor de cordón (radio 1): el visor lo escala."""
-    vueltas, paso, radio, r = 5, 1.75, 2.1, 0.9
+    vueltas, paso, ry, rz, r = 3, 1.85, 2.0, 1.45, 1.0
     pts = []
-    n = vueltas * 40
+    n = vueltas * 48
     for i in range(n + 1):
         t = i / n
         a = TAU * vueltas * t
         x = (t - 0.5) * paso * vueltas
-        pts.append((x, radio * math.cos(a), radio * 0.92 * math.sin(a)))
-    o = tubo("nudo", pts, r, 6)
-    suave(o)
+        # las vueltas del medio un poco más anchas: forma de barrilito
+        k = 1 + 0.12 * math.sin(math.pi * t)
+        pts.append((x, ry * k * math.cos(a), rz * k * math.sin(a)))
+    o = tubo("nudo", pts, r, 8)
+    o = inflar(o, 0.16, 6, 0.6, caras=3000)
     return [renombrar(o, "nudo")]
 
 

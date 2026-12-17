@@ -47,7 +47,7 @@ se modelan con Blender desde código, en `tools/blender/`:
 - Las piezas van sin material: la web las pinta con los colores de `js/stock.js`
   (`color`, `color2`, `color3`, `borde`). Si un modelo no carga, el visor usa formas de respaldo.
 
-Para regenerarlos hace falta Blender 4.2 o más nuevo (o el módulo `bpy` de pip) y la fuente Fredoka Bold (.ttf):
+Para regenerarlos hace falta Blender 4.2 o más nuevo (o el módulo `bpy` de pip), `pillow` y `scipy` en su Python, y la fuente Fredoka Bold (.ttf):
 
 ```bash
 blender -b -P tools/blender/modelos.py -- --fuente Fredoka-Bold.ttf

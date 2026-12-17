@@ -136,7 +136,7 @@ function cache(k, fn) {
 }
 const matMetal = (a) => cache("metal-" + a, () => new THREE.MeshPhysicalMaterial({ color: METAL[a] || METAL.plateado, metalness: 1, roughness: 0.18 }));
 // acrílico brillante (letras burbuja, cuentas comunes)
-const matAcrilico = (hex) => cache("acr-" + hex, () => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.14, clearcoat: 1, clearcoatRoughness: 0.06 }));
+const matAcrilico = (hex) => cache("acr-" + hex, () => new THREE.MeshPhysicalMaterial({ color: hex, roughness: 0.2, clearcoat: 0.7, clearcoatRoughness: 0.08 }));
 // nacarado tornasol (cuentas pony "perladas")
 const matNacar = (hex) => cache("nac-" + hex, () => new THREE.MeshPhysicalMaterial({
   color: hex, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1, iridescence: 0.9, iridescenceIOR: 1.35,
@@ -148,7 +148,7 @@ const matPerla = (hex) => cache("per-" + hex, () => new THREE.MeshPhysicalMateri
 const matEsmalte = (hex) => cache("esm-" + hex, () => new THREE.MeshPhysicalMaterial({ color: col(hex).multiplyScalar(0.82), roughness: 0.28, clearcoat: 0.8, clearcoatRoughness: 0.08, envMapIntensity: 0.55 }));
 const matMate = (hex) => cache("mat-" + hex, () => new THREE.MeshStandardMaterial({ color: hex, roughness: 0.5 }));
 const matCordon = (hex) => cache("cor-" + hex, () => new THREE.MeshPhysicalMaterial({
-  color: hex, roughness: 0.72, sheen: 0.3, sheenRoughness: 0.6, sheenColor: col(hex).lerp(col("#ffffff"), 0.12),
+  color: hex, roughness: 0.75, sheen: 0.12, sheenRoughness: 0.6, sheenColor: col(hex).lerp(col("#ffffff"), 0.12),
 }));
 const matCuenta = (c) => (c.tipo === "perla" ? matPerla(c.color) : c.nacar ? matNacar(c.color) : matAcrilico(c.color));
 
@@ -362,9 +362,10 @@ function geoPony() {
 // Proporciones medidas en las fotos de los collares (talle S, radio ≈ 1):
 // pony ≈ 0,19 de diámetro, letra ≈ 0,40 de alto, dije ≈ 0,28 de alto.
 const ESC_CUENTA = 1.75;
-const ESC_LETRA = [2.7, 2.7, 2.0];
+const ESC_LETRA = [2.5, 2.5, 2.1];
 const ESC_DIJE = 1.7;
-const HUECO_DIJE = 0.05; // cordón libre donde se engancha la argolla del dije
+const HUECO_DIJE = 0.05;
+const ESC_PERLITA = 0.8; // las perlitas entre letra y letra // cordón libre donde se engancha la argolla del dije
 const ANCHO_CUENTA = Object.fromEntries(Object.entries({ pony: 0.07, redonda: 0.092, perla: 0.078, corazon: 0.13, flor: 0.125, carita: 0.1, estrella: 0.125, pelota: 0.096, tenis: 0.096, basquet: 0.096, rugby: 0.082, osito: 0.078, conejo: 0.066, mono: 0.15 }).map(([k, v]) => [k, v * ESC_CUENTA]));
 
 const matGomita = (hex) => cache("gom-" + hex, () => new THREE.MeshPhysicalMaterial({
@@ -379,7 +380,7 @@ function crearCuenta(c) {
     g.add(new THREE.Mesh(MODELOS.get(c.tipo), m));
     const c2 = MODELOS.get(c.tipo + "_c2");
     if (c2) g.add(new THREE.Mesh(c2, c.tipo === "carita" || c.tipo === "pelota" || c.tipo === "tenis" || c.tipo === "basquet" || c.tipo === "rugby" ? matMate(c.color2 || "#ffffff") : matAcrilico(c.color2 || "#ffffff")));
-    g.scale.setScalar(ESC_CUENTA);
+    g.scale.setScalar(ESC_CUENTA * (c.escala || 1));
     return new THREE.Group().add(g);
   }
   switch (c.tipo) {
@@ -451,7 +452,7 @@ function crearCuenta(c) {
     default:
       g.add(new THREE.Mesh(geo("redonda", () => new THREE.SphereGeometry(0.048, 32, 20)), m));
   }
-  g.scale.setScalar(ESC_CUENTA);
+  g.scale.setScalar(ESC_CUENTA * (c.escala || 1));
   return new THREE.Group().add(g);
 }
 
@@ -550,11 +551,11 @@ class Collar {
     if (tex) {
       // relieve trenzado horneado en Blender sobre un tubo liso
       const liso = (u, v) => [rc * Math.cos(v * TAU), rc * Math.sin(v * TAU)];
-      const tile = TILE_CORDON[tipo.id] * rc;
+      const tile = TILE_CORDON[tipo.id] * rc * 0.75;
       const mat = new THREE.MeshPhysicalMaterial({
-        color: base, roughness: paracord ? 0.62 : 0.45, sheen: paracord ? 0.35 : 0.1, sheenRoughness: 0.5,
-        sheenColor: base.clone().lerp(col("#ffffff"), 0.25), normalMap: tex.normal, normalScale: new THREE.Vector2(1.1, 1.1),
-        aoMap: tex.ao, aoMapIntensity: 1, clearcoat: paracord ? 0 : 0.35, clearcoatRoughness: 0.4,
+        color: base, roughness: paracord ? 0.7 : 0.5, sheen: paracord ? 0.12 : 0.05, sheenRoughness: 0.6,
+        sheenColor: base.clone().lerp(col("#ffffff"), 0.15), normalMap: tex.normal, normalScale: new THREE.Vector2(0.55, 0.55),
+        aoMap: tex.ao, aoMapIntensity: 0.3, clearcoat: paracord ? 0 : 0.35, clearcoatRoughness: 0.4,
       });
       const segs = Math.round((TAU * R) / (rc * 0.5));
       g.add(new THREE.Mesh(barrido({ R, segs, ring: 18, perfil: liso, uvRep: Math.round((TAU * R) / tile) }), mat));
@@ -573,7 +574,7 @@ class Collar {
     });
     // dos nudos corredizos (espirales de cordón)
     const vuelta = geo("vuelta-" + rc, () => new THREE.TorusGeometry(rc * 2.05, rc * 0.92, 12, 28));
-    const mNudo = matCordon("#" + base.clone().multiplyScalar(0.9).getHexString());
+    const mNudo = matCordon("#" + base.clone().multiplyScalar(0.86).getHexString());
     [th - 0.2, th + 0.2].forEach((a) => {
       const nudo = new THREE.Group();
       if (MODELOS && MODELOS.has("nudo")) {
@@ -604,11 +605,14 @@ class Collar {
     const texto = [...(c.letras || "").toUpperCase()].filter((ch) => ch.trim());
     const centro = [];
     texto.forEach((ch, i) => {
-      if (i) centro.push({ clave: `e${i}`, cuenta: paleta.espaciador, w: ANCHO_CUENTA[paleta.espaciador.tipo] });
+      if (i) {
+        const perlita = { tipo: "redonda", color: paleta.espaciador.color, escala: ESC_PERLITA };
+        centro.push({ clave: `e${i}:${perlita.color}`, cuenta: perlita, w: ANCHO_CUENTA.redonda * ESC_PERLITA });
+      }
       const color = estilo.colores[i % estilo.colores.length];
       centro.push({ clave: `L${i}:${ch}:${color}`, letra: ch, color, w: this.anchoLetra(ch) + 0.008 });
     });
-    const gap = 0.004;
+    const gap = 0.002;
     const largoCentro = centro.reduce((a, it) => a + it.w + gap, 0);
     // como en los collares reales: nombre al medio, pocas cuentas y cordón a la vista
     const lado = Math.max(0.3, (0.5 * TAU * R - largoCentro) / 2);
@@ -680,7 +684,12 @@ class Collar {
       let p = this.piezas.get(it.clave);
       if (!p) {
         const obj = it.letra ? new THREE.Group().add(new THREE.Mesh(this.geoLetra(it.letra), matAcrilico(it.color))) : crearCuenta(it.cuenta);
-        if (it.letra) obj.children[0].scale.set(...ESC_LETRA);
+        if (it.letra) {
+          const m = obj.children[0];
+          m.scale.set(...ESC_LETRA);
+          const r = (k) => Math.sin(idx * 12.9898 + k * 78.233) * 43758.5453 % 1;
+          m.rotation.set(r(1) * 0.1, r(2) * 0.16, r(3) * 0.09);
+        }
         this.sombras(obj);
         this.fila.add(obj);
         p = { obj, th: it.th, thT: it.th, dy: 0, spin: 0 };
@@ -874,8 +883,8 @@ export async function crearVisor(contenedor, D, { fuente, modelos = "assets/mode
   const movil = matchMedia("(max-width: 800px)").matches;
   renderer.setPixelRatio(Math.min(devicePixelRatio, movil ? 2 : 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.NeutralToneMapping;
+  renderer.toneMappingExposure = 0.95;
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFShadowMap;
   renderer.domElement.className = "visor-canvas";
@@ -884,7 +893,7 @@ export async function crearVisor(contenedor, D, { fuente, modelos = "assets/mode
   const scene = new THREE.Scene();
   const pmrem = new THREE.PMREMGenerator(renderer);
   scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.035).texture;
-  scene.environmentIntensity = 0.9;
+  scene.environmentIntensity = 0.55;
 
   const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 60);
 
@@ -902,7 +911,7 @@ export async function crearVisor(contenedor, D, { fuente, modelos = "assets/mode
   const rim = new THREE.DirectionalLight("#cfe3ff", 1.1);
   rim.position.set(-3, 2.5, -4);
   scene.add(rim);
-  scene.add(new THREE.HemisphereLight("#fff8f0", "#d9c3a8", 0.35));
+  scene.add(new THREE.HemisphereLight("#fff8f0", "#d9c3a8", 0.25));
 
 
   const [fontData] = await Promise.all([

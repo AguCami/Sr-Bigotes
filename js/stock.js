@@ -36,7 +36,7 @@ window.SR_BIGOTES = {
 
   // Todos se ajustan con nudo corredizo
   tiposCordon: [
-    { id: "paracord", nombre: "Paracord", detalle: "Trenzado, grueso y súper resistente", grosor: 0.042 },
+    { id: "paracord", nombre: "Paracord", detalle: "Trenzado, grueso y súper resistente", grosor: 0.047 },
     { id: "encerado", nombre: "Hilo encerado", detalle: "Finito y liviano, ideal para gatos", grosor: 0.022 },
   ],
 
@@ -68,7 +68,7 @@ window.SR_BIGOTES = {
   letras: {
     max: 8,
     estilos: [
-      { id: "colores", nombre: "De colores", colores: ["#ef3b36", "#3cc45c", "#1e88e5", "#ffd23f", "#ff8a2a", "#7b5cd6"], precioLetra: 800, stock: { _resto: 9, Ñ: 1, Q: 1, W: 1, X: 1 } },
+      { id: "colores", nombre: "De colores", colores: ["#ff2b1c", "#5fd11a", "#1689ff", "#ffcc00", "#ff7300", "#9146ff"], precioLetra: 800, stock: { _resto: 9, Ñ: 1, Q: 1, W: 1, X: 1 } },
       { id: "fucsia", nombre: "Fucsia", colores: ["#ec3a8c"], precioLetra: 700, stock: { _resto: 10, Ñ: 1, Q: 1, W: 0, X: 1, K: 2 } },
       { id: "arcoiris", nombre: "Arcoíris", colores: ["#2fa3ee", "#f7d62e", "#7ed957", "#ef3b36", "#ff8c2a", "#a66de6"], precioLetra: 800, stock: { _resto: 8, Ñ: 0, Q: 1, W: 1, X: 0 } },
       { id: "pastel", nombre: "Pastel", colores: ["#b49cef", "#f6f2ea", "#ff8a3d"], precioLetra: 800, stock: { _resto: 7, Ñ: 1, Q: 0, W: 0, X: 0, Z: 2 } },
