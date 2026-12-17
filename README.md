@@ -61,5 +61,7 @@ npx gltf-transform meshopt assets/modelos/piezas.glb assets/modelos/piezas.glb -
 npx gltf-transform meshopt assets/modelos/letras.glb assets/modelos/letras.glb --level medium
 ```
 
+Para hostings que no sirven `.glb`: `python3 tools/blender/glb_a_json.py assets/modelos/*.glb` genera los `.gltf.json` que el visor usa de respaldo.
+
 Opciones: `--solo letras|piezas|cordones` y `--prueba render.png` (render de control).
 Si cambiás el largo del trenzado en `modelos.py`, actualizá `TILE_CORDON` en `src/visor3d.js`.

@@ -89,7 +89,10 @@ async function cargarModelos(base) {
   loader.setMeshoptDecoder(MeshoptDecoder);
   const M = new Map();
   const leer = async (archivo) => {
-    const g = await loader.loadAsync(base + archivo);
+    // Cada modelo existe como .glb y como .gltf.json (el mismo glTF en texto,
+    // para hostings que no sirven .glb).
+    const g = await loader.loadAsync(base + archivo + ".glb")
+      .catch(() => loader.loadAsync(base + archivo + ".gltf.json"));
     g.scene.updateMatrixWorld(true);
     g.scene.traverse((o) => {
       if (!o.isMesh) return;
@@ -103,7 +106,7 @@ async function cargarModelos(base) {
       M.set(o.name, geo);
     });
   };
-  await Promise.all([leer("letras.glb"), leer("piezas.glb")]);
+  await Promise.all([leer("letras"), leer("piezas")]);
   return M;
 }
 
